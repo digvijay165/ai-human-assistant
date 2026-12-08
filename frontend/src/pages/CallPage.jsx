@@ -349,30 +349,31 @@ export default function CallPage() {
               </div>
             )}
 
-            {/* Before the call: one clear action, plus things to say */}
-            {!inCall && (
-              <div className="absolute inset-0 flex flex-col items-center justify-end gap-4 pb-6 px-4 bg-gradient-to-t from-ink/85 via-ink/30 to-transparent">
-                <button onClick={startCall} disabled={!connected} className="btn-call shadow-lift">
-                  <Phone className="w-5 h-5" aria-hidden="true" /> {t.start}
-                </button>
-                {!connected && <p className="text-white/90 text-sm text-center">{t.offline}</p>}
-                {connected && !canListen && <p className="text-marigold-tint text-sm text-center">{t.noVoice}</p>}
-                {connected && (
-                  <div className="text-center">
-                    <p className="text-white/85 text-sm mb-2">{t.orSay}</p>
-                    <div className="flex flex-wrap gap-2 justify-center">
-                      {EXAMPLES.map(ex => (
-                        <button key={ex.en} onClick={() => tryExample(ex)}
-                          className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-sm font-medium transition-colors duration-200">
-                          <ex.icon className="w-4 h-4" aria-hidden="true" /> {lang === 'hi' ? ex.hi : ex.en}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
+
+          {/* Before the call: one clear action below his face, plus things to say */}
+          {!inCall && (
+            <div className="flex flex-col items-center gap-3 pt-1">
+              <button onClick={startCall} disabled={!connected} className="btn-call shadow-lift">
+                <Phone className="w-5 h-5" aria-hidden="true" /> {t.start}
+              </button>
+              {!connected && <p className="text-ink-muted text-sm text-center">{t.offline}</p>}
+              {connected && !canListen && <p className="text-marigold-deep text-sm text-center">{t.noVoice}</p>}
+              {connected && (
+                <div className="text-center">
+                  <p className="text-ink-muted text-sm mb-2">{t.orSay}</p>
+                  <div className="flex flex-wrap gap-2 justify-center">
+                    {EXAMPLES.map(ex => (
+                      <button key={ex.en} onClick={() => tryExample(ex)}
+                        className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-white border border-paper-line hover:border-ink/40 text-ink font-medium transition-colors duration-200">
+                        <ex.icon className="w-4 h-4 text-leaf" aria-hidden="true" /> {lang === 'hi' ? ex.hi : ex.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Talk bar: one big button to speak, small controls around it */}
           {inCall && (

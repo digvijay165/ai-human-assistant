@@ -4,12 +4,28 @@ import { speaker } from '../lib/voice'
 import { useLang } from '../lib/lang'
 
 /**
- * Full 3D human (MPFB / MakeHuman, CC0) animated by TalkingHead (MIT):
+ * Full 3D human (MPFB / MakeHuman, CC0), restyled with Indian skin and hair tones, animated by TalkingHead (MIT):
  * natural idle posture, breathing, eye contact, blinking and moods.
  * The mouth follows the real audio loudness, so lip sync works in Hindi and English alike.
  * Moods: neutral | listening | thinking | speaking | happy
  */
 const AVATAR_URL = '/avatar/mpfb.glb'
+
+/** Natural look for an Indian helper: warm skin, dark hair, plain shirt, soft skin surface. */
+function styleAvatar(head) {
+  head.armature?.traverse((o) => {
+    if (!o.isMesh) return
+    const m = o.material
+    const name = m?.name || ''
+    if (name === 'Human.body') { m.color.set('#d6a07a'); m.roughness = 0.58 }
+    else if (name.includes('ponytail') || name.includes('hair')) { m.color.set('#231812'); m.roughness = 0.55 }
+    else if (name.includes('eyebrows')) m.color.set('#140d09')
+    else if (name.includes('casualsuit')) { m.map = null; m.color.set('#f1ece2'); m.roughness = 0.9 }
+    else return
+    m.needsUpdate = true
+  })
+  if (head.renderer) head.renderer.toneMappingExposure = 1.0
+}
 
 export default function Avatar3D({ mood = 'neutral' }) {
   const mountRef = useRef(null)
@@ -27,20 +43,23 @@ export default function Avatar3D({ mood = 'neutral' }) {
     try {
       head = new TalkingHead(node, {
         lipsyncModules: [], // our own audio-driven lip sync (works for Hindi too)
-        cameraView: 'head',
-        cameraY: -0.05,
+        cameraView: 'head', // pulled back a little: head and shoulders, like a video call
+        cameraDistance: 0.45,
+        cameraY: 0.12,
         cameraRotateEnable: false,
         avatarMute: true,
         avatarIdleEyeContact: 0.85,
         avatarSpeakingEyeContact: 0.8,
         avatarIdleHeadMove: 0.4,
-        lightAmbientIntensity: 1.1,
-        lightDirectColor: 0xffd9b8,
-        lightDirectIntensity: 14,
+        // Soft studio light: warm key, gentle fill, cool rim to separate him from the background
+        lightAmbientColor: 0xfff4ea,
+        lightAmbientIntensity: 0.8,
+        lightDirectColor: 0xffe2c8,
+        lightDirectIntensity: 9,
         lightDirectPhi: 0.9,
         lightDirectTheta: 1.6,
-        lightSpotIntensity: 6,
-        lightSpotColor: 0x9fbfff,
+        lightSpotIntensity: 10,
+        lightSpotColor: 0xbcd4ff,
         modelFPS: 30
       })
     } catch (e) {
@@ -56,6 +75,7 @@ export default function Avatar3D({ mood = 'neutral' }) {
       (ev) => { if (ev.lengthComputable) setProgress(Math.round((ev.loaded / ev.total) * 100)) }
     ).then(() => {
       if (disposed) return
+      styleAvatar(head)
       setState('ready')
       head.lookAtCamera(1500)
     }).catch((e) => {
