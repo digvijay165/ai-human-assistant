@@ -5,7 +5,7 @@ and **does the work on a live screen you can watch**: opening websites, filling 
 documents. It always asks your permission before submitting anything.
 
 ## Start it
-1. Make sure the **Ollama** app is running (model `qwen2.5:3b`).
+1. Make sure `backend\.env` has your Groq key after `GROQ_API_KEY=` (free at https://console.groq.com/keys), and the PC is online.
 2. Double-click **`start-assistant.bat`**.
 3. In **Chrome or Edge**, open http://localhost:3000/assistant, press **Start video call** and allow the microphone.
 
@@ -30,17 +30,17 @@ The demo portal is a local practice site (nothing is sent anywhere).
 Leave applications, complaints and letters saved as Word files; summarising uploaded PDFs, Word or Excel files; email drafts
 (opened in your mail app and never sent automatically); a to-do list and notes; web search. These are in the **My Work** tab.
 
-## Free technologies used
+## Technologies used
 | Part | Technology |
 |---|---|
-| Brain | Ollama + Qwen 2.5 3B (local) |
+| Brain | GPT-OSS 120B on Groq (online, free tier) |
 | Voice out | Piper TTS: `en_US-ryan`, `hi_IN-pratham` (local) |
 | Voice in | Browser Web Speech API (`en-IN` / `hi-IN`) |
-| Avatar | three.js + "facecap" 3D head with 52 facial blendshapes, lip-synced to the audio |
+| Avatar | TalkingHead + three.js with a CC0 MPFB 3D human, lip-synced to the audio |
 | Browser automation | Playwright + Chromium |
 | App | FastAPI + React + Vite + Tailwind |
 
 ## Notes
-- On this PC the model runs on the **CPU**, so each reply takes about 10–40 seconds. A PC with a GPU, or `OLLAMA_MODEL=qwen2.5:7b`, is faster or smarter.
-- In Chrome, voice input goes through Google's speech service. Everything else stays on your PC.
+- Groq is very fast, so replies usually take a few seconds. Change the model with `GROQ_MODEL` in `backend\.env`.
+- What you say and the pages the AI reads are sent to Groq. In Chrome, voice input goes through Google's speech service. Documents, voice output and the browser stay on your PC.
 - Use the AI browser for public forms. For sites that need your login (Gmail, banking), it opens them in your own browser instead.

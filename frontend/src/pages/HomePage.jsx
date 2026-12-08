@@ -70,8 +70,8 @@ export default function HomePage() {
           </h1>
           <p className="mt-5 text-lg text-ink-soft max-w-[34rem]">
             {pick({
-              en: 'A helper on a video call who does online work with you: complaints, applications, forms and letters. In Hindi or English, free, on your own computer.',
-              hi: 'वीडियो कॉल पर एक सहायक जो ऑनलाइन काम आपके साथ करता है: शिकायत, अर्ज़ी, फ़ॉर्म और चिट्ठी। हिंदी या अंग्रेज़ी में, मुफ़्त, आपके अपने कंप्यूटर पर।'
+              en: 'A helper on a video call who does online work with you: complaints, applications, forms and letters. In Hindi or English, right from your own computer.',
+              hi: 'वीडियो कॉल पर एक सहायक जो ऑनलाइन काम आपके साथ करता है: शिकायत, अर्ज़ी, फ़ॉर्म और चिट्ठी। हिंदी या अंग्रेज़ी में, आपके अपने कंप्यूटर से।'
             })}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -136,8 +136,8 @@ export default function HomePage() {
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-20">
         <div className="bg-ink text-white rounded-3xl px-6 py-10 sm:px-12 sm:py-12 flex flex-col md:flex-row md:items-center gap-6 justify-between">
           <div>
-            <h2 className="text-3xl font-bold text-white">{pick({ en: 'Free, and your details stay on your computer.', hi: 'मुफ़्त, और आपकी जानकारी आपके कंप्यूटर पर ही रहती है।' })}</h2>
-            <p className="mt-2 text-white/80">{pick({ en: 'No account, no sign-up. Works best in Chrome or Edge.', hi: 'न अकाउंट, न साइन-अप। Chrome या Edge में सबसे अच्छा चलता है।' })}</p>
+            <h2 className="text-3xl font-bold text-white">{pick({ en: 'Your letters and documents stay on your computer.', hi: 'आपकी चिट्ठियाँ और दस्तावेज़ आपके कंप्यूटर पर ही रहते हैं।' })}</h2>
+            <p className="mt-2 text-white/80">{pick({ en: 'No sign-up needed. Works best in Chrome or Edge, with an internet connection.', hi: 'साइन-अप की ज़रूरत नहीं। Chrome या Edge में, इंटरनेट के साथ सबसे अच्छा चलता है।' })}</p>
           </div>
           <Link to="/assistant" className="btn-call shrink-0">
             <Phone className="w-5 h-5" aria-hidden="true" />

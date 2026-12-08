@@ -7,7 +7,7 @@ what you need, and then **does the work on a live screen you can watch**: openin
 applications, complaints and other documents. He explains every step by voice, and **always asks your permission before
 submitting anything important**.
 
-Everything runs **locally on your PC with free, open-source technology**.
+The app runs on your PC. Its thinking is done by an open model on **Groq** (free tier); voice, avatar and browser automation are free, open-source and local.
 
 ---
 
@@ -41,28 +41,28 @@ Aarav: Your complaint is registered. Your reference number is DEMO-20261207-8294
 
 A local **demo complaint portal** (`/demo/complaint`) is included so you can practise safely. Nothing is sent anywhere.
 
-## 🛠️ Free & open-source stack
+## 🛠️ Tech stack
 
 | Part | Technology |
 |---|---|
-| AI brain | [Ollama](https://ollama.com) + **Qwen 2.5 3B** with tool calling (runs locally) |
+| AI brain | [Groq](https://groq.com) API (free tier) running **GPT-OSS 120B** (open-weight) with tool calling (needs a key and internet) |
 | Voice output | [Piper TTS](https://github.com/rhasspy/piper): `en_US-ryan-medium`, `hi_IN-pratham-medium` (offline) |
 | Voice input | Browser Web Speech API (`en-IN` / `hi-IN`) |
-| Avatar | [three.js](https://threejs.org) + 3D head with 52 ARKit blendshapes, lip-synced to the real audio |
+| Avatar | [TalkingHead](https://github.com/met4citizen/TalkingHead) + three.js with a CC0 [MPFB](https://static.makehumancommunity.org/mpfb.html) human, lip-synced to the real audio |
 | Browser automation | [Playwright](https://playwright.dev) + Chromium |
 | Backend | FastAPI + WebSockets (Python) |
-| Frontend | React + Vite + Tailwind CSS + Zustand |
+| Frontend | React + Vite + Tailwind CSS |
 | Documents | python-docx, pypdf, openpyxl |
 
 ## 🚀 Getting started (Windows)
 
-**Requirements:** Python 3.12, Node.js 18+, [Ollama](https://ollama.com), and Chrome or Edge (for voice input).
+**Requirements:** Python 3.12, Node.js 18+, a free Groq API key from [console.groq.com/keys](https://console.groq.com/keys), and Chrome or Edge (for voice input).
 
 ```powershell
 git clone https://github.com/digvijay165/ai-human-assistant.git
 cd ai-human-assistant
-ollama pull qwen2.5:3b
 .\setup.bat          # Python env, Chromium, Piper voices (~120 MB), npm packages
+notepad backend\.env # paste your key after GROQ_API_KEY=
 .\start-assistant.bat
 ```
 
@@ -74,7 +74,7 @@ Then open **http://localhost:3000/assistant**, press **Start video call** and al
 ```bash
 cd backend
 python3.12 -m venv venv && source venv/bin/activate
-pip install fastapi "uvicorn[standard]" python-multipart ollama httpx pydantic python-dotenv aiofiles \
+pip install fastapi "uvicorn[standard]" python-multipart httpx pydantic python-dotenv aiofiles \
             pypdf python-docx openpyxl playwright piper-tts websockets
 python -m playwright install chromium
 
@@ -84,6 +84,7 @@ H=https://huggingface.co/rhasspy/piper-voices/resolve/main
 for v in en/en_US/ryan/medium/en_US-ryan-medium hi/hi_IN/pratham/medium/hi_IN-pratham-medium; do
   curl -LO $H/$v.onnx && curl -LO $H/$v.onnx.json; done
 cd ..
+cp .env.example .env   # then put your key after GROQ_API_KEY=
 uvicorn main:app --host 127.0.0.1 --port 8000
 
 # in a second terminal
@@ -95,9 +96,12 @@ See **[HOW_TO_USE.md](HOW_TO_USE.md)** for a full user guide.
 
 ## ⚙️ Configuration
 
+Settings go in `backend/.env` (copy `backend/.env.example`). Never commit that file.
+
 | Environment variable | Default | Purpose |
 |---|---|---|
-| `OLLAMA_MODEL` | `qwen2.5:3b` | Any Ollama model with tool calling (e.g. `qwen2.5:7b` for better accuracy) |
+| `GROQ_API_KEY` | (required) | Your Groq API key from console.groq.com |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq model to use. If it is retired, a supported one is picked automatically |
 | `WORK_DIR` | `~/Documents/AI Assistant Work` | Where documents, notes and the to-do list are saved |
 | `PIPER_VOICES_DIR` | `backend/voices` | Location of the Piper voice files |
 
@@ -138,10 +142,9 @@ setup.bat / start-assistant.bat
 
 ## ⚠️ Limitations
 
-- On a CPU-only PC, each AI turn takes about 10–40 seconds. A GPU or a smaller/faster model helps.
-- The 3B model can occasionally misread complex forms. Larger models (`qwen2.5:7b`) are more reliable.
-- Voice input in Chrome uses Google's speech service. Everything else stays on your PC.
-- It needs a local machine (Ollama, Chromium, WebSockets), so it can't run on serverless hosts like Vercel.
+- Groq needs an internet connection. The free tier has rate limits; heavy use may hit them for a minute.
+- What you say, and the text of pages the AI reads, is sent to Groq to get the answer. Voice input in Chrome uses Google's speech service. Documents, voice output and the browser stay on your PC.
+- It needs a local machine (Chromium, WebSockets), so it can't run on serverless hosts like Vercel.
 
 ## 🙏 Credits
 

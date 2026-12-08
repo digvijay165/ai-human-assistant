@@ -13,6 +13,11 @@ import logging
 from typing import Optional
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+# Settings such as GROQ_API_KEY live in backend/.env
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -40,10 +45,8 @@ app.add_middleware(
 from api import (
     stt_routes,
     tts_routes,
-    ai_routes,
     avatar_routes,
     task_routes,
-    conversation_routes,
     work_agent,
     browser_agent
 )
@@ -51,10 +54,8 @@ from api import (
 # Include all routers
 app.include_router(stt_routes.router, prefix="/api/stt", tags=["STT"])
 app.include_router(tts_routes.router, prefix="/api/tts", tags=["TTS"])
-app.include_router(ai_routes.router, prefix="/api/ai", tags=["AI"])
 app.include_router(avatar_routes.router, prefix="/api/avatar", tags=["Avatar"])
 app.include_router(task_routes.router, prefix="/api/tasks", tags=["Tasks"])
-app.include_router(conversation_routes.router, prefix="/api/conversation", tags=["Conversation"])
 app.include_router(work_agent.router, prefix="/api/work", tags=["Work"])
 app.include_router(browser_agent.router, prefix="/api/browser", tags=["Browser"])
 app.include_router(browser_agent.demo_router, prefix="/demo", tags=["Demo"])
@@ -110,12 +111,6 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
                 # Handle audio data for STT
                 from api.stt_routes import process_audio_websocket
                 response = await process_audio_websocket(data, client_id)
-                await manager.send_personal_message(response, client_id)
-                
-            elif message_type == "text":
-                # Handle text for AI processing
-                from api.ai_routes import process_text_websocket
-                response = await process_text_websocket(data, client_id)
                 await manager.send_personal_message(response, client_id)
                 
             elif message_type in ("work", "confirm"):

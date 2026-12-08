@@ -6,7 +6,7 @@ echo [1/4] Creating Python environment...
 cd backend
 if not exist venv py -3.12 -m venv venv || python -m venv venv
 venv\Scripts\python.exe -m pip install --upgrade pip
-venv\Scripts\python.exe -m pip install "fastapi>=0.104" "uvicorn[standard]>=0.24" python-multipart ollama httpx pydantic python-dotenv aiofiles pypdf python-docx openpyxl playwright piper-tts websockets
+venv\Scripts\python.exe -m pip install "fastapi>=0.104" "uvicorn[standard]>=0.24" python-multipart httpx pydantic python-dotenv aiofiles pypdf python-docx openpyxl playwright piper-tts websockets
 
 echo [2/4] Installing Chromium for browser automation...
 venv\Scripts\python.exe -m playwright install chromium
@@ -30,6 +30,8 @@ call npm install
 cd ..
 
 echo.
-echo Setup complete. Install Ollama, run:  ollama pull qwen2.5:3b
+if not exist backend\.env copy backend\.env.example backend\.env >nul
+echo Setup complete. Open backend\.env and paste your Groq key after GROQ_API_KEY=
+echo   (free key at https://console.groq.com/keys)
 echo Then double-click start-assistant.bat
 pause

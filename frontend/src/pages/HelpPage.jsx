@@ -6,12 +6,14 @@ import { canListen } from '../lib/voice'
 
 function useChecks() {
   const [server, setServer] = useState('checking')
+  const [groq, setGroq] = useState('checking')
   useEffect(() => {
-    fetch('/api/browser/state')
-      .then(r => setServer(r.ok ? 'ok' : 'fail'))
-      .catch(() => setServer('fail'))
+    fetch('/api/work/status')
+      .then(r => (r.ok ? r.json() : Promise.reject()))
+      .then(d => { setServer('ok'); setGroq(d.groq_key ? 'ok' : 'fail') })
+      .catch(() => { setServer('fail'); setGroq('fail') })
   }, [])
-  return { server, mic: canListen ? 'ok' : 'fail' }
+  return { server, groq, mic: canListen ? 'ok' : 'fail' }
 }
 
 const FAQ = [
@@ -32,8 +34,8 @@ const FAQ = [
   {
     q: { en: 'He is slow to answer.', hi: 'वह जवाब देने में देर लगाता है।' },
     a: {
-      en: 'Aarav thinks on your own computer, without the internet, so one answer can take 10 to 40 seconds. You will see what he is doing in the list under the screen.',
-      hi: 'Aarav आपके अपने कंप्यूटर पर, बिना इंटरनेट के सोचता है, इसलिए एक जवाब में 10 से 40 सेकंड लग सकते हैं। वह क्या कर रहा है, यह स्क्रीन के नीचे की सूची में दिखता है।'
+      en: 'Aarav thinks with Groq over the internet, so a slow connection makes him slower. Each step he takes is shown in the list under the screen.',
+      hi: 'Aarav इंटरनेट पर Groq से सोचता है, इसलिए धीमे इंटरनेट पर वह भी धीमा चलता है। वह क्या कर रहा है, यह स्क्रीन के नीचे की सूची में दिखता है।'
     }
   },
   {
@@ -61,7 +63,7 @@ const FAQ = [
 
 export default function HelpPage() {
   const { pick } = useLang()
-  const { server, mic } = useChecks()
+  const { server, groq, mic } = useChecks()
 
   const Check = ({ state, ok, fail, checking }) => (
     <li className="flex items-start gap-3 py-3">
@@ -82,6 +84,10 @@ export default function HelpPage() {
           <Check state={server}
             ok={pick({ en: 'Aarav is running on this computer.', hi: 'Aarav इस कंप्यूटर पर चालू है।' })}
             fail={pick({ en: 'Aarav is not running. Double-click start-assistant.bat.', hi: 'Aarav चालू नहीं है। start-assistant.bat पर डबल-क्लिक कीजिए।' })}
+            checking={pick({ en: 'Checking…', hi: 'जाँच हो रही है…' })} />
+          <Check state={groq}
+            ok={pick({ en: 'The Groq key is set, so Aarav can think.', hi: 'Groq की चाबी लगी है, Aarav सोच सकता है।' })}
+            fail={pick({ en: 'No Groq key. Put it after GROQ_API_KEY= in backend/.env, then restart.', hi: 'Groq की चाबी नहीं है। backend/.env में GROQ_API_KEY= के बाद लिखें, फिर दोबारा चालू करें।' })}
             checking={pick({ en: 'Checking…', hi: 'जाँच हो रही है…' })} />
           <Check state={mic}
             ok={pick({ en: 'This browser can hear your voice.', hi: 'यह ब्राउज़र आपकी आवाज़ सुन सकता है।' })}

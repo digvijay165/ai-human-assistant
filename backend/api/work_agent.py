@@ -1,6 +1,6 @@
 """
 Work Agent
-Lets the local Ollama model do real work through tools:
+Lets a Groq-hosted model do real work through tools:
 writing and reading documents, to-do lists, notes, email drafts,
 opening websites, web search and opening desktop apps.
 
@@ -27,7 +27,6 @@ from fastapi.responses import FileResponse, JSONResponse
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b")
 WORK_DIR = Path(os.environ.get("WORK_DIR", Path.home() / "Documents" / "AI Assistant Work"))
 TASKS_FILE = WORK_DIR / ".tasks.json"
 NOTES_FILE = WORK_DIR / "notes.md"
@@ -513,19 +512,13 @@ async def _noop(_event):
 
 class WorkAgent:
     def __init__(self):
-        import ollama
-        self.client = ollama.Client(timeout=240)
-        self.model = MODEL
+        from .llm import GroqClient
+        self.client = GroqClient()
         self.history: Dict[str, List[Dict[str, Any]]] = {}
         self.labels: Dict[int, str] = {}
 
     def _chat(self, messages, use_tools=True):
-        return self.client.chat(
-            model=self.model,
-            messages=messages,
-            tools=TOOLS if use_tools else None,
-            options={"temperature": 0.3, "num_ctx": 8192, "num_predict": 1500},
-        )
+        return self.client.chat(messages, tools=TOOLS if use_tools else None)
 
     async def run(self, text: str, conversation_id: str, lang: str = "en", send=_noop,
                   remember_as: Optional[str] = None) -> Dict[str, Any]:
@@ -580,7 +573,8 @@ class WorkAgent:
                 break
 
             messages.append({"role": "assistant", "content": content, "tool_calls": [
-                {"function": {"name": _tc_name(tc), "arguments": _tc_args(tc)}} for tc in tool_calls
+                {"id": tc.get("id") if isinstance(tc, dict) else None,
+                 "function": {"name": _tc_name(tc), "arguments": _tc_args(tc)}} for tc in tool_calls
             ]})
             for tc in tool_calls:
                 name, args = _tc_name(tc), _tc_args(tc)
@@ -688,10 +682,10 @@ def get_agent() -> WorkAgent:
 
 
 def _friendly_error(e: Exception) -> str:
-    msg = str(e)
-    if "connect" in msg.lower() or "refused" in msg.lower():
-        return "Can't reach Ollama. Make sure the Ollama app is running."
-    return msg
+    from .llm import LLMError
+    if isinstance(e, LLMError):
+        return str(e)
+    return f"Something went wrong: {e}"
 
 
 # One task at a time: there is a single shared browser and model.
@@ -762,6 +756,12 @@ async def _process_confirm(data: dict, client_id: str, send=_noop) -> dict:
 
 
 # ---------------------------------------------------------------- REST API for the work panel
+
+@router.get("/status")
+async def get_status():
+    """Whether the Groq API key is configured (never returns the key itself)."""
+    return {"groq_key": bool(os.environ.get("GROQ_API_KEY", "").strip())}
+
 
 @router.get("/tasks")
 async def get_tasks():

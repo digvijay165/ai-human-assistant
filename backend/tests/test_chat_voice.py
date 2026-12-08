@@ -12,16 +12,16 @@ from api.tts_routes import TTSProcessor
 
 
 def test_websocket_routes_chat_and_speech():
-    async def chat(data, client):
+    async def chat(data, client, send):
         return {"type": "ai_response", "response": "Hello"}
 
     async def tts(data, client):
         assert data["text"] == "Hello"
         return {"type": "tts_result", "audio": base64.b64encode(b"wave").decode()}
 
-    with patch("api.ai_routes.process_text_websocket", chat), patch("api.tts_routes.process_tts_websocket", tts):
+    with patch("api.work_agent.process_work_websocket", chat), patch("api.tts_routes.process_tts_websocket", tts):
         with TestClient(main.app).websocket_connect('/ws/test') as ws:
-            ws.send_json({"type": "text", "text": "Hi"})
+            ws.send_json({"type": "work", "text": "Hi"})
             assert ws.receive_json()["type"] == "ai_response"
             ws.send_json({"type": "tts", "text": "Hello"})
             assert ws.receive_json()["type"] == "tts_result"
