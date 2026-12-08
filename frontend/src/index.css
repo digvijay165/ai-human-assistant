@@ -1,116 +1,49 @@
+@import '@fontsource/baloo-2/600.css';
+@import '@fontsource/baloo-2/700.css';
+@import '@fontsource/baloo-2/800.css';
+@import '@fontsource/mukta/400.css';
+@import '@fontsource/mukta/500.css';
+@import '@fontsource/mukta/600.css';
+@import '@fontsource/mukta/700.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Custom styles */
 @layer base {
-  html {
-    @apply antialiased;
-  }
-  
-  body {
-    @apply bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900;
-  }
+  html { @apply antialiased; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  body { @apply bg-paper text-ink font-body text-base; }
+  h1, h2, h3 { @apply font-display text-ink; letter-spacing: -0.01em; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: #FDF1D6; }
+  :focus-visible { outline: 3px solid #F2A516; outline-offset: 2px; border-radius: 6px; }
 }
 
 @layer components {
-  /* Card component */
-  .card {
-    @apply bg-white/5 backdrop-blur-lg rounded-xl border border-white/10 shadow-lg;
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors
+           disabled:opacity-50 disabled:cursor-not-allowed select-none;
   }
-  
-  /* Button primary */
-  .btn-primary {
-    @apply bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 
-           text-white font-medium py-3 px-6 rounded-lg transition-all duration-300 
-           transform hover:scale-105 active:scale-95 shadow-lg hover:shadow-xl;
+  .btn-call { @apply btn bg-leaf text-white hover:bg-leaf-deep px-7 py-3.5 text-lg; }
+  .btn-ink { @apply btn bg-ink text-white hover:bg-ink-soft px-5 py-2.5; }
+  .btn-quiet { @apply btn bg-white text-ink border border-paper-line hover:border-ink/40 px-5 py-2.5; }
+
+  .field {
+    @apply w-full bg-white border border-paper-line rounded-xl px-4 py-3 text-ink placeholder-ink-faint
+           focus:outline-none focus:border-ink focus:ring-2 focus:ring-marigold/40;
   }
-  
-  /* Button secondary */
-  .btn-secondary {
-    @apply bg-white/10 hover:bg-white/20 text-white font-medium py-3 px-6 rounded-lg 
-           transition-all duration-300 border border-white/20 hover:border-white/30;
-  }
-  
-  /* Input field */
-  .input-field {
-    @apply bg-white/5 border border-white/20 rounded-lg px-4 py-3 text-white placeholder-gray-400
-           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
-           transition-all duration-200 w-full;
-  }
-  
-  /* Glass effect */
-  .glass {
-    @apply bg-white/5 backdrop-blur-lg;
-  }
-  
-  /* Gradient text */
-  .gradient-text {
-    @apply bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent;
-  }
-  
-  /* Pulse animation */
-  .pulse-slow {
-    animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-  
-  /* Glow effect */
-  .glow {
-    box-shadow: 0 0 20px rgb(59 130 246 / 0.2);
-  }
-  
-  /* Floating animation */
-  .float {
-    animation: float 6s ease-in-out infinite;
-  }
-  
-  @keyframes float {
-    0%, 100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-10px);
-    }
-  }
-  
-  /* Shimmer effect */
-  .shimmer {
-    background: linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0) 0%,
-      rgba(255, 255, 255, 0.1) 50%,
-      rgba(255, 255, 255, 0) 100%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 2s linear infinite;
-  }
-  
-  @keyframes shimmer {
-    0% {
-      background-position: 200% 0;
-    }
-    100% {
-      background-position: -200% 0;
-    }
+
+  /* The rubber stamp: our one bold motif, meaning "approved by you" */
+  .stamp {
+    @apply font-display font-extrabold text-marigold-deep border-[3px] border-marigold-deep rounded-lg px-3 py-1
+           leading-none tracking-wide;
+    transform: rotate(-8deg);
+    mix-blend-mode: multiply;
+    background-image: radial-gradient(circle at 30% 40%, transparent 0 1px, rgba(255,255,255,.35) 1px 2px, transparent 2px);
+    background-size: 7px 7px;
   }
 }
 
-@layer utilities {
-  /* Text gradient utilities */
-  .text-gradient-blue {
-    @apply bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent;
-  }
-  
-  .text-gradient-purple {
-    @apply bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent;
-  }
-  
-  /* Background gradient utilities */
-  .bg-gradient-dark {
-    @apply bg-gradient-to-br from-gray-900 via-purple-900 to-blue-900;
-  }
-  
-  .bg-gradient-card {
-    @apply bg-gradient-to-br from-white/5 to-white/10;
-  }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

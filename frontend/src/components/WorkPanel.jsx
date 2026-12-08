@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  CheckSquare, Square, Trash2, FileText, FolderOpen, Upload,
-  Plus, RefreshCw, Download, ExternalLink, Loader2
-} from 'lucide-react'
+import { Check, Trash2, FileText, FolderOpen, Upload, Plus, RefreshCw, Download, ExternalLink, Loader2 } from 'lucide-react'
+import { useLang } from '../lib/lang'
 
 const api = async (path, options = {}) => {
   const res = await fetch(`/api/work${path}`, options)
@@ -13,17 +11,37 @@ const api = async (path, options = {}) => {
   return res.json()
 }
 
-const PRIORITY_STYLE = {
-  high: 'bg-red-500/20 text-red-300',
-  normal: 'bg-blue-500/20 text-blue-300',
-  low: 'bg-gray-500/20 text-gray-300'
+const T = {
+  en: {
+    tasks: 'To-do', docs: 'Documents', upload: 'Upload a file for Aarav to read', folder: 'Open the work folder', refresh: 'Refresh',
+    offline: 'Aarav is not running. Double-click start-assistant.bat and try again.',
+    addLabel: 'New task', addPh: 'Add a task, or just ask Aarav…', add: 'Add task',
+    noTasks: 'No tasks yet. Try saying “remind me to pay the electricity bill by Friday”.',
+    due: 'Due', showDone: 'Show finished tasks', hideDone: 'Hide finished tasks',
+    markDone: 'Mark as done', markOpen: 'Mark as not done', remove: 'Delete task', confirmRemove: (n) => `Delete “${n}”?`,
+    savedIn: 'Saved in', noDocs: 'No documents yet. Ask “write a leave application”, or upload a PDF to summarise.',
+    summarise: 'Summarise', open: 'Open', download: 'Download',
+    pri: { high: 'Urgent', normal: 'Normal', low: 'Later' }
+  },
+  hi: {
+    tasks: 'काम की सूची', docs: 'दस्तावेज़', upload: 'Aarav को पढ़ने के लिए फ़ाइल दें', folder: 'काम का फ़ोल्डर खोलें', refresh: 'ताज़ा करें',
+    offline: 'Aarav चालू नहीं है। start-assistant.bat पर डबल-क्लिक करके फिर कोशिश कीजिए।',
+    addLabel: 'नया काम', addPh: 'काम जोड़िए, या Aarav से कहिए…', add: 'काम जोड़ें',
+    noTasks: 'अभी कोई काम नहीं। कहिए “शुक्रवार तक बिजली का बिल भरना याद दिलाना”।',
+    due: 'तारीख़', showDone: 'पूरे हुए काम दिखाएँ', hideDone: 'पूरे हुए काम छिपाएँ',
+    markDone: 'पूरा हुआ', markOpen: 'अभी बाक़ी है', remove: 'काम हटाएँ', confirmRemove: (n) => `“${n}” हटा दें?`,
+    savedIn: 'यहाँ सेव है', noDocs: 'अभी कोई दस्तावेज़ नहीं। कहिए “छुट्टी की अर्ज़ी लिखो”, या कोई PDF डालिए।',
+    summarise: 'सार बताओ', open: 'खोलें', download: 'डाउनलोड',
+    pri: { high: 'ज़रूरी', normal: 'सामान्य', low: 'बाद में' }
+  }
 }
 
-/**
- * Live workspace for the work assistant: to-do list + documents in the work folder.
- * `refreshKey` changes whenever the AI used a tool, so the panel reloads.
- */
+const PRIORITY_STYLE = { high: 'bg-alert-tint text-alert', normal: 'bg-paper-deep text-ink-soft', low: 'bg-paper text-ink-muted' }
+
+/** To-do list + documents in the work folder. `refreshKey` changes whenever the AI used a tool. */
 export default function WorkPanel({ refreshKey, onUploaded, onAsk }) {
+  const { lang } = useLang()
+  const t = T[lang]
   const [tab, setTab] = useState('tasks')
   const [tasks, setTasks] = useState([])
   const [files, setFiles] = useState([])
@@ -36,13 +54,13 @@ export default function WorkPanel({ refreshKey, onUploaded, onAsk }) {
 
   const load = useCallback(async () => {
     try {
-      const [t, d] = await Promise.all([api('/tasks'), api('/documents')])
-      setTasks(t.tasks || [])
+      const [tk, d] = await Promise.all([api('/tasks'), api('/documents')])
+      setTasks(tk.tasks || [])
       setFiles(d.files || [])
       setFolder(d.folder || '')
       setError('')
-    } catch (e) {
-      setError('Backend not reachable. Is the server running?')
+    } catch {
+      setError('offline')
     }
   }, [])
 
@@ -57,7 +75,15 @@ export default function WorkPanel({ refreshKey, onUploaded, onAsk }) {
   }
 
   const toggle = async (id) => { await api(`/tasks/${id}/toggle`, { method: 'POST' }); load() }
-  const remove = async (id) => { await api(`/tasks/${id}`, { method: 'DELETE' }); load() }
+  const remove = async (task) => {
+    if (!window.confirm(t.confirmRemove(task.title))) return
+    await api(`/tasks/${task.id}`, { method: 'DELETE' })
+    load()
+  }
+  const fmtDate = (iso) => {
+    const d = new Date(iso)
+    return isNaN(d) ? iso : new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(d)
+  }
   const openDoc = (name) => api(`/documents/${encodeURIComponent(name)}/open`, { method: 'POST' }).catch(e => setError(e.message))
   const openFolder = () => api('/open-folder', { method: 'POST' }).catch(e => setError(e.message))
 
@@ -80,112 +106,92 @@ export default function WorkPanel({ refreshKey, onUploaded, onAsk }) {
     }
   }
 
-  const visibleTasks = tasks.filter(t => showDone || !t.done)
-  const openCount = tasks.filter(t => !t.done).length
+  const visibleTasks = tasks.filter(x => showDone || !x.done)
+  const openCount = tasks.filter(x => !x.done).length
+  const iconBtn = 'w-10 h-10 rounded-full flex items-center justify-center text-ink hover:bg-white transition-colors duration-200'
 
   return (
-    <div className="w-full h-full flex flex-col bg-gray-800 rounded-lg overflow-hidden">
-      {/* Tabs */}
-      <div className="flex items-center justify-between bg-black/40 px-3 py-2">
-        <div className="flex space-x-1">
-          {[['tasks', `To-do (${openCount})`], ['docs', `Documents (${files.length})`]].map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${tab === key ? 'bg-white/15 text-white' : 'text-gray-400 hover:text-white'}`}
-            >
+    <div className="w-full h-full flex flex-col bg-white rounded-2xl overflow-hidden border border-paper-line">
+      <div className="flex items-center justify-between gap-2 bg-paper-deep px-3 py-2 border-b border-paper-line">
+        <div role="tablist" className="flex gap-1">
+          {[['tasks', `${t.tasks} (${openCount})`], ['docs', `${t.docs} (${files.length})`]].map(([key, label]) => (
+            <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+              className={`min-h-[40px] px-4 rounded-full font-semibold transition-colors duration-200 ${tab === key ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
               {label}
             </button>
           ))}
         </div>
-        <div className="flex items-center space-x-1">
-          <input ref={fileInput} type="file" className="hidden" onChange={upload}
-            accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.json,.html" />
-          <button onClick={() => fileInput.current?.click()} title="Upload a file for the AI to read"
-            className="p-2 hover:bg-white/10 rounded-lg text-gray-300">
-            {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+        <div className="flex items-center gap-1">
+          <input ref={fileInput} type="file" className="hidden" onChange={upload} accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.json,.html" />
+          <button onClick={() => fileInput.current?.click()} aria-label={t.upload} title={t.upload} className={iconBtn}>
+            {uploading ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <Upload className="w-5 h-5" aria-hidden="true" />}
           </button>
-          <button onClick={openFolder} title="Open work folder" className="p-2 hover:bg-white/10 rounded-lg text-gray-300">
-            <FolderOpen className="w-4 h-4" />
-          </button>
-          <button onClick={load} title="Refresh" className="p-2 hover:bg-white/10 rounded-lg text-gray-300">
-            <RefreshCw className="w-4 h-4" />
-          </button>
+          <button onClick={openFolder} aria-label={t.folder} title={t.folder} className={iconBtn}><FolderOpen className="w-5 h-5" aria-hidden="true" /></button>
+          <button onClick={load} aria-label={t.refresh} title={t.refresh} className={iconBtn}><RefreshCw className="w-5 h-5" aria-hidden="true" /></button>
         </div>
       </div>
 
-      {error && <div className="px-4 py-2 text-sm text-red-300 bg-red-500/10">{error}</div>}
+      {error && <p role="alert" className="px-4 py-2 text-alert bg-alert-tint">{error === 'offline' ? t.offline : error}</p>}
 
       <div className="flex-1 overflow-y-auto p-4">
         {tab === 'tasks' ? (
           <>
-            <form onSubmit={addTask} className="flex space-x-2 mb-4">
-              <input
-                value={newTask}
-                onChange={(e) => setNewTask(e.target.value)}
-                placeholder="Add a task… (or just ask the assistant)"
-                className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
-              />
-              <button type="submit" className="px-3 bg-blue-600 hover:bg-blue-500 rounded-lg text-white">
-                <Plus className="w-4 h-4" />
-              </button>
+            <form onSubmit={addTask} className="flex gap-2 mb-4">
+              <label htmlFor="newtask" className="sr-only">{t.addLabel}</label>
+              <input id="newtask" value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder={t.addPh} autoComplete="off" className="field !py-2.5" />
+              <button type="submit" aria-label={t.add} className="btn-ink !rounded-xl !px-4 min-h-[46px]"><Plus className="w-5 h-5" aria-hidden="true" /></button>
             </form>
 
             {visibleTasks.length === 0 ? (
-              <p className="text-gray-500 text-sm text-center py-6">
-                No tasks yet. Try saying “Add a task to send the report by Friday”.
-              </p>
+              <p className="text-ink-muted text-center py-6">{t.noTasks}</p>
             ) : (
-              <ul className="space-y-2">
-                {visibleTasks.map(t => (
-                  <li key={t.id} className="flex items-center group bg-white/5 rounded-lg px-3 py-2">
-                    <button onClick={() => toggle(t.id)} className="mr-3 text-gray-300 hover:text-white">
-                      {t.done ? <CheckSquare className="w-5 h-5 text-green-400" /> : <Square className="w-5 h-5" />}
+              <ul className="divide-y divide-paper-line">
+                {visibleTasks.map(x => (
+                  <li key={x.id} className="flex items-center gap-3 py-2.5">
+                    <button onClick={() => toggle(x.id)} aria-label={x.done ? t.markOpen : t.markDone} aria-pressed={x.done}
+                      className={`w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 ${x.done ? 'bg-leaf border-leaf text-white' : 'border-ink-faint hover:border-ink'}`}>
+                      {x.done && <Check className="w-4 h-4" aria-hidden="true" />}
                     </button>
                     <div className="flex-1 min-w-0">
-                      <p className={`text-sm truncate ${t.done ? 'line-through text-gray-500' : 'text-white'}`}>{t.title}</p>
-                      {t.due && <p className="text-xs text-gray-400">Due: {t.due}</p>}
+                      <p className={`truncate ${x.done ? 'line-through text-ink-muted' : 'text-ink'}`}>{x.title}</p>
+                      {x.due && <p className="text-sm text-ink-muted">{t.due}: {x.due}</p>}
                     </div>
-                    <span className={`text-xs px-2 py-0.5 rounded ${PRIORITY_STYLE[t.priority] || PRIORITY_STYLE.normal}`}>{t.priority}</span>
-                    <button onClick={() => remove(t.id)} className="ml-2 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-400">
-                      <Trash2 className="w-4 h-4" />
+                    <span className={`text-sm px-2.5 py-0.5 rounded-full ${PRIORITY_STYLE[x.priority] || PRIORITY_STYLE.normal}`}>{t.pri[x.priority] || t.pri.normal}</span>
+                    <button onClick={() => remove(x)} aria-label={t.remove} className="w-10 h-10 rounded-full flex items-center justify-center text-ink-muted hover:text-alert hover:bg-alert-tint">
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-            {tasks.some(t => t.done) && (
-              <button onClick={() => setShowDone(!showDone)} className="mt-3 text-xs text-gray-400 hover:text-white">
-                {showDone ? 'Hide completed' : 'Show completed'}
+            {tasks.some(x => x.done) && (
+              <button onClick={() => setShowDone(!showDone)} className="mt-3 min-h-[40px] text-ink-muted underline underline-offset-4 hover:text-ink">
+                {showDone ? t.hideDone : t.showDone}
               </button>
             )}
           </>
         ) : (
           <>
-            {folder && <p className="text-xs text-gray-500 mb-3 truncate" title={folder}>Folder: {folder}</p>}
+            {folder && <p className="text-sm text-ink-muted mb-3 truncate" title={folder}>{t.savedIn}: {folder}</p>}
             {files.length === 0 ? (
-              <p className="text-gray-500 text-sm text-center py-6">
-                No documents yet. Ask “Write a leave application” or upload a PDF to summarise.
-              </p>
+              <p className="text-ink-muted text-center py-6">{t.noDocs}</p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="divide-y divide-paper-line">
                 {files.map(f => (
-                  <li key={f.name} className="flex items-center bg-white/5 rounded-lg px-3 py-2">
-                    <FileText className="w-5 h-5 text-blue-300 mr-3 shrink-0" />
+                  <li key={f.name} className="flex items-center gap-3 py-2.5">
+                    <FileText className="w-6 h-6 text-ink-soft shrink-0" aria-hidden="true" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-white truncate">{f.name}</p>
-                      <p className="text-xs text-gray-400">{f.modified.replace('T', ' ')} · {Math.max(1, Math.round(f.size / 1024))} KB</p>
+                      <p className="text-ink truncate">{f.name}</p>
+                      <p className="text-sm text-ink-muted">{fmtDate(f.modified)}, {Math.max(1, Math.round(f.size / 1024))} KB</p>
                     </div>
-                    <button onClick={() => onAsk?.(`Summarise ${f.name}`)} title="Summarise"
-                      className="text-xs px-2 py-1 mr-1 rounded bg-purple-500/20 text-purple-200 hover:bg-purple-500/30">
-                      Summarise
+                    <button onClick={() => onAsk?.(`Summarise ${f.name}`)} className="min-h-[40px] px-3 rounded-full bg-leaf-tint text-leaf-deep font-semibold hover:bg-leaf hover:text-white transition-colors duration-200">
+                      {t.summarise}
                     </button>
-                    <button onClick={() => openDoc(f.name)} title="Open" className="p-1.5 hover:bg-white/10 rounded text-gray-300">
-                      <ExternalLink className="w-4 h-4" />
+                    <button onClick={() => openDoc(f.name)} aria-label={`${t.open} ${f.name}`} className="w-10 h-10 rounded-full flex items-center justify-center text-ink hover:bg-paper">
+                      <ExternalLink className="w-4 h-4" aria-hidden="true" />
                     </button>
-                    <a href={`/api/work/documents/${encodeURIComponent(f.name)}`} title="Download"
-                      className="p-1.5 hover:bg-white/10 rounded text-gray-300">
-                      <Download className="w-4 h-4" />
+                    <a href={`/api/work/documents/${encodeURIComponent(f.name)}`} aria-label={`${t.download} ${f.name}`} className="w-10 h-10 rounded-full flex items-center justify-center text-ink hover:bg-paper">
+                      <Download className="w-4 h-4" aria-hidden="true" />
                     </a>
                   </li>
                 ))}

@@ -101,3 +101,8 @@ test-results/
 # Local tool settings
 .claude/
 scratch-build/
+
+# Real images used by the site
+!frontend/public/images/*.jpg
+# Local agent skills lockfile
+skills-lock.json

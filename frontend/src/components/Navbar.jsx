@@ -1,73 +1,45 @@
 import React from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { Home, Bot, Settings, Sparkles } from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Phone } from 'lucide-react'
+import { useLang, LangSwitch } from '../lib/lang'
 
 export default function Navbar() {
-  const location = useLocation()
-  
-  const navItems = [
-    { path: '/', name: 'Home', icon: Home },
-    { path: '/assistant', name: 'Assistant', icon: Bot },
-    { path: '/setup', name: 'Setup', icon: Settings },
-  ]
+  const { pick } = useLang()
+  const onCall = useLocation().pathname === '/assistant'
+
+  const link = ({ isActive }) =>
+    `min-h-[44px] inline-flex items-center px-3 rounded-full font-semibold transition-colors duration-200 ${
+      isActive ? 'text-ink bg-paper-deep' : 'text-ink-muted hover:text-ink'}`
 
   return (
-    <motion.nav
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
-      className="fixed top-0 left-0 right-0 z-50 bg-black/20 backdrop-blur-lg border-b border-white/10"
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo */}
-          <Link to="/" className="flex items-center space-x-3">
-            <motion.div
-              whileHover={{ scale: 1.1, rotate: [0, -10, 10, 0] }}
-              transition={{ duration: 0.3 }}
-              className="p-2 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg"
-            >
-              <Sparkles className="w-6 h-6 text-white" />
-            </motion.div>
-            <span className="text-xl font-bold gradient-text hidden sm:block">
-              AI Work Assistant
-            </span>
-          </Link>
+    <header className="sticky top-0 z-40 bg-paper/90 backdrop-blur border-b border-paper-line">
+      <nav className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
+        <Link to="/" className="flex items-center gap-2 mr-auto rounded-lg" aria-label="Aarav home">
+          <img src="/favicon.svg" alt="" width="36" height="36" className="w-9 h-9" />
+          <span translate="no" className="font-display font-bold text-2xl text-ink leading-none pt-1">Aarav</span>
+        </Link>
 
-          {/* Navigation */}
-          <div className="hidden md:flex items-center space-x-1">
-            {navItems.map((item) => {
-              const isActive = location.pathname === item.path
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 ${
-                    isActive 
-                      ? 'bg-white/10 text-white font-medium' 
-                      : 'text-gray-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <item.icon className="w-5 h-5" />
-                  <span>{item.name}</span>
-                </Link>
-              )
-            })}
-          </div>
-
-          {/* Status indicator */}
-          <motion.div
-            className="flex items-center space-x-2"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-          >
-            <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-            <span className="text-sm text-gray-300 hidden sm:block">Online</span>
-          </motion.div>
+        <div className="hidden sm:flex items-center gap-1">
+          <NavLink to="/" end className={link}>{pick({ en: 'Home', hi: 'होम' })}</NavLink>
+          <NavLink to="/help" className={link}>{pick({ en: 'Help', hi: 'मदद' })}</NavLink>
         </div>
+
+        <LangSwitch />
+
+        {!onCall && (
+          <Link to="/assistant" className="btn-call !px-4 !py-2 !text-base hidden md:inline-flex">
+            <Phone className="w-4 h-4" aria-hidden="true" />
+            {pick({ en: 'Talk to Aarav', hi: 'Aarav से बात करें' })}
+          </Link>
+        )}
+      </nav>
+
+      {/* Mobile: simple second row so Help is never hidden */}
+      <div className="sm:hidden flex justify-center gap-2 pb-2">
+        <NavLink to="/" end className={link}>{pick({ en: 'Home', hi: 'होम' })}</NavLink>
+        <NavLink to="/help" className={link}>{pick({ en: 'Help', hi: 'मदद' })}</NavLink>
+        {!onCall && <NavLink to="/assistant" className={link}>{pick({ en: 'Talk', hi: 'बात करें' })}</NavLink>}
       </div>
-    </motion.nav>
+    </header>
   )
 }

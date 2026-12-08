@@ -1,11 +1,41 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Globe, ShieldCheck, Pencil, Keyboard, MousePointerClick, X, CornerDownLeft } from 'lucide-react'
+import { Globe, ShieldCheck, Pencil, Keyboard, MousePointerClick, X, CornerDownLeft, Delete } from 'lucide-react'
+import { useLang } from '../lib/lang'
+
+const T = {
+  en: {
+    address: 'Website address', addressHint: 'Aarav will open websites here…',
+    typeYourself: 'Type into the page yourself',
+    emptyTitle: 'The website will open here',
+    emptyBody: 'Ask Aarav to open a website or fill a form. You will see every step, and you can click on the page to fix anything yourself.',
+    clickHint: 'Click a field to correct it',
+    askTitle: 'Aarav is waiting for your yes',
+    askBody: (b) => <>He wants to press <b>“{b}”</b>. Check the form above first. Say <b>“yes”</b> or <b>“haan”</b>, or press the green button.</>,
+    change: 'Make changes', approve: 'Yes, submit it',
+    typeLabel: 'Type into the field you clicked', typeBtn: 'Type', close: 'Close typing bar',
+    screenAlt: 'The website Aarav is working on'
+  },
+  hi: {
+    address: 'वेबसाइट का पता', addressHint: 'Aarav यहाँ वेबसाइट खोलेगा…',
+    typeYourself: 'पेज पर ख़ुद लिखें',
+    emptyTitle: 'वेबसाइट यहाँ खुलेगी',
+    emptyBody: 'Aarav से कोई वेबसाइट खोलने या फ़ॉर्म भरने को कहिए। हर क़दम यहाँ दिखेगा, और कुछ ग़लत हो तो पेज पर क्लिक करके ख़ुद ठीक कर सकते हैं।',
+    clickHint: 'ठीक करने के लिए खाने पर क्लिक करें',
+    askTitle: 'Aarav आपकी हाँ का इंतज़ार कर रहा है',
+    askBody: (b) => <>वह <b>“{b}”</b> दबाना चाहता है। पहले ऊपर फ़ॉर्म जाँच लीजिए। <b>“हाँ”</b> कहिए या हरा बटन दबाइए।</>,
+    change: 'बदलाव करें', approve: 'हाँ, भेज दो',
+    typeLabel: 'जिस खाने पर क्लिक किया, उसमें लिखें', typeBtn: 'लिखें', close: 'लिखने की पट्टी बंद करें',
+    screenAlt: 'जिस वेबसाइट पर Aarav काम कर रहा है'
+  }
+}
 
 /**
  * Live view of the AI's real browser. Polls screenshots while the AI works.
  * The user can click on the page or type into a field to correct things themselves.
  */
 export default function LiveScreen({ busy, step, pending, onApprove, onReject, refreshKey }) {
+  const { lang } = useLang()
+  const t = T[lang]
   const [src, setSrc] = useState(null)
   const [state, setState] = useState({ open: false, url: '', title: '', viewport: { width: 1280, height: 800 } })
   const [typing, setTyping] = useState('')
@@ -21,15 +51,13 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
       if (!st.open) return
       const r = await fetch('/api/browser/screenshot', { cache: 'no-store' })
       if (r.status !== 200) return
-      const blob = await r.blob()
-      const url = URL.createObjectURL(blob)
+      const url = URL.createObjectURL(await r.blob())
       setSrc(url)
       if (lastUrl.current) URL.revokeObjectURL(lastUrl.current)
       lastUrl.current = url
     } catch {}
   }, [])
 
-  // Fast refresh while the AI is working, slow otherwise
   useEffect(() => {
     refresh()
     const id = setInterval(refresh, busy ? 700 : 2500)
@@ -66,88 +94,70 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
     refresh()
   }
 
+  const keyBtn = 'min-h-[40px] min-w-[44px] px-3 rounded-lg bg-white border border-paper-line text-ink hover:border-ink/40 inline-flex items-center justify-center'
+
   return (
-    <div className="w-full h-full flex flex-col bg-gray-900 rounded-xl overflow-hidden border border-white/10">
-      {/* Browser bar */}
-      <div className="flex items-center gap-2 px-3 py-2 bg-black/50 border-b border-white/10">
-        <div className="flex gap-1.5 mr-1">
-          <span className="w-3 h-3 rounded-full bg-red-500/70" />
-          <span className="w-3 h-3 rounded-full bg-yellow-500/70" />
-          <span className="w-3 h-3 rounded-full bg-green-500/70" />
-        </div>
-        <form onSubmit={openUrl} className="flex-1 flex items-center gap-2 bg-white/5 rounded-lg px-3 py-1.5 min-w-0">
-          <Globe className="w-4 h-4 text-gray-400 shrink-0" />
-          <input
-            value={urlInput}
-            onChange={(e) => setUrlInput(e.target.value)}
-            placeholder={state.url || 'The AI will open websites here…'}
-            className="flex-1 bg-transparent text-sm text-gray-200 placeholder-gray-400 outline-none min-w-0"
-          />
+    <div className="w-full h-full flex flex-col bg-white rounded-2xl overflow-hidden border border-paper-line">
+      {/* Address bar */}
+      <div className="flex items-center gap-2 px-3 py-2 bg-paper-deep border-b border-paper-line">
+        <form onSubmit={openUrl} className="flex-1 flex items-center gap-2 bg-white rounded-full px-4 min-h-[40px] min-w-0 border border-paper-line focus-within:border-ink">
+          <Globe className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+          <label htmlFor="addr" className="sr-only">{t.address}</label>
+          <input id="addr" value={urlInput} onChange={(e) => setUrlInput(e.target.value)}
+            placeholder={state.url || t.addressHint} autoComplete="off" spellCheck={false}
+            className="flex-1 bg-transparent text-sm text-ink placeholder-ink-muted outline-none min-w-0 focus-visible:outline-none" />
         </form>
         {state.open && (
-          <button onClick={() => setShowType(!showType)} title="Type into the page yourself"
-            className={`p-1.5 rounded-lg ${showType ? 'bg-blue-500/30 text-blue-200' : 'text-gray-400 hover:bg-white/10'}`}>
-            <Keyboard className="w-4 h-4" />
+          <button onClick={() => setShowType(!showType)} aria-label={t.typeYourself} aria-pressed={showType}
+            className={`w-10 h-10 rounded-full flex items-center justify-center ${showType ? 'bg-ink text-white' : 'text-ink hover:bg-white'}`}>
+            <Keyboard className="w-5 h-5" aria-hidden="true" />
           </button>
         )}
       </div>
 
       {/* Screen */}
-      <div className="relative flex-1 min-h-0 bg-gray-950 flex items-center justify-center overflow-hidden">
+      <div className="relative flex-1 min-h-0 bg-paper flex items-center justify-center overflow-hidden">
         {state.open && src ? (
-          <img
-            ref={imgRef}
-            src={src}
-            alt="AI working screen"
-            onClick={clickOnPage}
-            className={`max-w-full max-h-full object-contain ${busy ? 'cursor-wait' : 'cursor-pointer'}`}
-            draggable={false}
-          />
+          <img ref={imgRef} src={src} alt={t.screenAlt} onClick={clickOnPage} draggable={false}
+            className={`max-w-full max-h-full object-contain ${busy ? 'cursor-wait' : 'cursor-pointer'}`} />
         ) : (
-          <div className="text-center p-8">
-            <Globe className="w-12 h-12 text-gray-600 mx-auto mb-3" />
-            <p className="text-gray-300 font-medium">Live working screen</p>
-            <p className="text-gray-500 text-sm mt-1 max-w-sm">
-              Ask me to open a website or fill a form. You’ll see every action here, and you can click
-              on the page to correct anything yourself.
-            </p>
+          <div className="text-center p-8 max-w-md">
+            <Globe className="w-12 h-12 text-ink-faint mx-auto mb-3" aria-hidden="true" />
+            <p className="font-display font-bold text-xl text-ink">{t.emptyTitle}</p>
+            <p className="text-ink-muted mt-2">{t.emptyBody}</p>
           </div>
         )}
 
-        {/* What the AI is doing right now */}
         {busy && step && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-black/75 text-white text-sm px-4 py-2 rounded-full flex items-center gap-2 shadow-lg">
-            <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
-            {step}
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 max-w-[90%] bg-ink text-white px-4 py-2 rounded-full flex items-center gap-2 shadow-lift" aria-live="polite">
+            <span className="w-2 h-2 rounded-full bg-marigold animate-ping shrink-0" aria-hidden="true" />
+            <span className="truncate">{step}</span>
           </div>
         )}
 
         {!busy && state.open && !pending && (
-          <div className="absolute bottom-2 right-3 text-[11px] text-gray-400 bg-black/50 px-2 py-1 rounded flex items-center gap-1">
-            <MousePointerClick className="w-3 h-3" /> Click the page to correct a field
+          <div className="absolute bottom-2 right-3 text-sm text-ink bg-white/90 border border-paper-line px-3 py-1 rounded-full flex items-center gap-1.5">
+            <MousePointerClick className="w-4 h-4" aria-hidden="true" /> {t.clickHint}
           </div>
         )}
 
-        {/* Permission gate */}
+        {/* Permission gate: the stamp moment */}
         {pending && (
-          <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black via-black/90 to-transparent pt-10 pb-4 px-4">
-            <div className="max-w-xl mx-auto bg-gray-900 border border-amber-400/40 rounded-xl p-4 shadow-2xl">
+          <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-ink/60 to-transparent pt-12 pb-4 px-4">
+            <div role="alertdialog" aria-labelledby="ask-title" className="relative max-w-xl mx-auto bg-white border-2 border-marigold rounded-2xl p-5 shadow-lift">
               <div className="flex items-start gap-3">
-                <ShieldCheck className="w-6 h-6 text-amber-300 shrink-0 mt-0.5" />
+                <ShieldCheck className="w-7 h-7 text-marigold-deep shrink-0" aria-hidden="true" />
                 <div className="flex-1">
-                  <p className="text-white font-medium">Your permission is needed</p>
-                  <p className="text-gray-300 text-sm">
-                    The AI wants to press <b>“{pending.text || pending.button || 'Submit'}”</b>. Check the form above.
-                    Say <b>“yes / haan”</b> or press Approve.
-                  </p>
+                  <p id="ask-title" className="font-display font-bold text-xl text-ink">{t.askTitle}</p>
+                  <p className="text-ink-soft mt-1">{t.askBody(pending.text || pending.button || 'Submit')}</p>
                 </div>
               </div>
-              <div className="flex gap-2 mt-3 justify-end">
-                <button onClick={onReject} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-gray-200 text-sm">
-                  <Pencil className="w-4 h-4" /> Make changes
+              <div className="flex flex-wrap gap-3 mt-4 justify-end">
+                <button onClick={onReject} className="btn-quiet min-h-[48px]">
+                  <Pencil className="w-4 h-4" aria-hidden="true" /> {t.change}
                 </button>
-                <button onClick={onApprove} className="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium">
-                  <ShieldCheck className="w-4 h-4" /> Approve & submit
+                <button onClick={onApprove} className="btn btn-call !py-3 !text-base">
+                  <ShieldCheck className="w-5 h-5" aria-hidden="true" /> {t.approve}
                 </button>
               </div>
             </div>
@@ -155,17 +165,17 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
         )}
       </div>
 
-      {/* Manual correction: type into the field you clicked */}
+      {/* Manual correction */}
       {showType && state.open && (
-        <form onSubmit={typeText} className="flex items-center gap-2 px-3 py-2 bg-black/40 border-t border-white/10">
-          <span className="text-xs text-gray-400 whitespace-nowrap">Type into selected field:</span>
-          <input value={typing} onChange={(e) => setTyping(e.target.value)} autoFocus
-            className="flex-1 bg-white/5 border border-white/10 rounded px-2 py-1 text-sm text-white outline-none focus:border-blue-500" />
-          <button type="submit" className="px-3 py-1 text-sm bg-blue-600 rounded text-white">Type</button>
-          <button type="button" onClick={() => pressKey('Backspace')} className="px-2 py-1 text-xs bg-white/10 rounded text-gray-200">⌫</button>
-          <button type="button" onClick={() => pressKey('Tab')} className="px-2 py-1 text-xs bg-white/10 rounded text-gray-200">Tab</button>
-          <button type="button" onClick={() => pressKey('Enter')} className="px-2 py-1 text-xs bg-white/10 rounded text-gray-200"><CornerDownLeft className="w-3 h-3" /></button>
-          <button type="button" onClick={() => setShowType(false)} className="p-1 text-gray-400"><X className="w-4 h-4" /></button>
+        <form onSubmit={typeText} className="flex flex-wrap items-center gap-2 px-3 py-2 bg-paper-deep border-t border-paper-line">
+          <label htmlFor="typein" className="text-sm text-ink-muted w-full sm:w-auto">{t.typeLabel}</label>
+          <input id="typein" value={typing} onChange={(e) => setTyping(e.target.value)} autoFocus autoComplete="off"
+            className="field !py-2 flex-1 min-w-[8rem]" />
+          <button type="submit" className="btn-ink !rounded-lg min-h-[40px]">{t.typeBtn}</button>
+          <button type="button" onClick={() => pressKey('Backspace')} className={keyBtn} aria-label="Backspace"><Delete className="w-4 h-4" aria-hidden="true" /></button>
+          <button type="button" onClick={() => pressKey('Tab')} className={keyBtn}>Tab</button>
+          <button type="button" onClick={() => pressKey('Enter')} className={keyBtn} aria-label="Enter"><CornerDownLeft className="w-4 h-4" aria-hidden="true" /></button>
+          <button type="button" onClick={() => setShowType(false)} className={keyBtn} aria-label={t.close}><X className="w-4 h-4" aria-hidden="true" /></button>
         </form>
       )}
     </div>
