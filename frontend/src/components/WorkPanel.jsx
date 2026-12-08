@@ -111,12 +111,12 @@ export default function WorkPanel({ refreshKey, onUploaded, onAsk }) {
   const iconBtn = 'w-10 h-10 rounded-full flex items-center justify-center text-ink hover:bg-white transition-colors duration-200'
 
   return (
-    <div className="w-full h-full flex flex-col bg-white rounded-2xl overflow-hidden border border-paper-line">
+    <div className="w-full h-full flex flex-col bg-white rounded-card overflow-hidden border border-paper-line shadow-card">
       <div className="flex items-center justify-between gap-2 bg-paper-deep px-3 py-2 border-b border-paper-line">
         <div role="tablist" className="flex gap-1">
           {[['tasks', `${t.tasks} (${openCount})`], ['docs', `${t.docs} (${files.length})`]].map(([key, label]) => (
             <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-              className={`min-h-[40px] px-4 rounded-full font-semibold transition-colors duration-200 ${tab === key ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
+              className={`min-h-[44px] px-4 rounded-full font-semibold transition-colors duration-200 ${tab === key ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
               {label}
             </button>
           ))}
@@ -139,7 +139,7 @@ export default function WorkPanel({ refreshKey, onUploaded, onAsk }) {
             <form onSubmit={addTask} className="flex gap-2 mb-4">
               <label htmlFor="newtask" className="sr-only">{t.addLabel}</label>
               <input id="newtask" value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder={t.addPh} autoComplete="off" className="field !py-2.5" />
-              <button type="submit" aria-label={t.add} className="btn-ink !rounded-xl !px-4 min-h-[46px]"><Plus className="w-5 h-5" aria-hidden="true" /></button>
+              <button type="submit" aria-label={t.add} className="btn-ink !rounded-field !px-4 min-h-[46px]"><Plus className="w-5 h-5" aria-hidden="true" /></button>
             </form>
 
             {visibleTasks.length === 0 ? (

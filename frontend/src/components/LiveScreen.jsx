@@ -94,13 +94,13 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
     refresh()
   }
 
-  const keyBtn = 'min-h-[40px] min-w-[44px] px-3 rounded-lg bg-white border border-paper-line text-ink hover:border-ink/40 inline-flex items-center justify-center'
+  const keyBtn = 'min-h-[44px] min-w-[44px] px-3 rounded-field bg-white border border-paper-line text-ink hover:border-ink/40 inline-flex items-center justify-center'
 
   return (
-    <div className="w-full h-full flex flex-col bg-white rounded-2xl overflow-hidden border border-paper-line">
+    <div className="w-full h-full flex flex-col bg-white rounded-card overflow-hidden border border-paper-line shadow-card">
       {/* Address bar */}
       <div className="flex items-center gap-2 px-3 py-2 bg-paper-deep border-b border-paper-line">
-        <form onSubmit={openUrl} className="flex-1 flex items-center gap-2 bg-white rounded-full px-4 min-h-[40px] min-w-0 border border-paper-line focus-within:border-ink">
+        <form onSubmit={openUrl} className="flex-1 flex items-center gap-2 bg-white rounded-full px-4 min-h-[44px] min-w-0 border border-paper-line focus-within:border-ink">
           <Globe className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
           <label htmlFor="addr" className="sr-only">{t.address}</label>
           <input id="addr" value={urlInput} onChange={(e) => setUrlInput(e.target.value)}
@@ -144,7 +144,7 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
         {/* Permission gate: the stamp moment */}
         {pending && (
           <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-ink/60 to-transparent pt-12 pb-4 px-4">
-            <div role="alertdialog" aria-labelledby="ask-title" className="relative max-w-xl mx-auto bg-white border-2 border-marigold rounded-2xl p-5 shadow-lift">
+            <div role="alertdialog" aria-labelledby="ask-title" className="relative max-w-xl mx-auto bg-white border-2 border-marigold rounded-card p-5 sm:p-6 shadow-lift">
               <div className="flex items-start gap-3">
                 <ShieldCheck className="w-7 h-7 text-marigold-deep shrink-0" aria-hidden="true" />
                 <div className="flex-1">

@@ -302,7 +302,7 @@ export default function CallPage() {
   const statusTone = listening ? 'bg-alert text-white' : busy ? 'bg-marigold text-ink' : speaking ? 'bg-leaf text-white' : 'bg-white/90 text-ink'
 
   return (
-    <div className="max-w-[1500px] mx-auto px-3 sm:px-5 py-4">
+    <div className="max-w-[1500px] mx-auto px-3 sm:px-6 py-4 lg:py-5">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5 lg:h-[calc(100dvh-6rem)]">
         {/* ---------------- LEFT: the call ---------------- */}
         <section aria-label={t.onCall} className="flex flex-col gap-3 min-h-0">
@@ -321,7 +321,7 @@ export default function CallPage() {
           </div>
 
           {/* Aarav, face to face */}
-          <div className="relative rounded-3xl overflow-hidden bg-gradient-to-b from-ink-soft to-ink h-[52vh] lg:h-auto lg:flex-1 min-h-[300px] shadow-lift">
+          <div className="relative rounded-surface overflow-hidden bg-gradient-to-b from-ink-soft to-ink h-[52vh] lg:h-auto lg:flex-1 min-h-[300px] shadow-lift">
             <Avatar3D mood={mood} />
 
             <span className={`absolute top-3 right-3 px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1.5 ${statusTone}`}>
@@ -417,7 +417,7 @@ export default function CallPage() {
               <label htmlFor="typed" className="sr-only">{t.placeholder}</label>
               <input id="typed" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t.placeholder} disabled={busy}
                 autoComplete="off" className="field !py-2.5" />
-              <button type="submit" disabled={!typed.trim() || busy} aria-label={t.send} className="btn-ink !rounded-xl !px-4 min-h-[46px]">
+              <button type="submit" disabled={!typed.trim() || busy} aria-label={t.send} className="btn-ink !rounded-field !px-4 min-h-[46px]">
                 <Send className="w-5 h-5" aria-hidden="true" />
               </button>
             </form>
@@ -430,7 +430,7 @@ export default function CallPage() {
 
           {/* Full conversation, only when asked for */}
           {showLog && messages.length > 0 && (
-            <div ref={transcriptRef} className="max-h-60 lg:max-h-48 overflow-y-auto bg-white border border-paper-line rounded-2xl p-4 space-y-2">
+            <div ref={transcriptRef} className="max-h-60 lg:max-h-48 overflow-y-auto surface p-4 space-y-2">
               {messages.map(m => (
                 <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : m.role === 'system' ? 'justify-center' : 'justify-start'}`}>
                   <div className={`max-w-[85%] px-4 py-2 whitespace-pre-wrap ${
@@ -451,7 +451,7 @@ export default function CallPage() {
             <div role="tablist" className="inline-flex bg-paper-deep rounded-full p-1 gap-1">
               {[['screen', t.screen, Monitor], ['work', t.work, FolderKanban]].map(([key, label, Icon]) => (
                 <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-                  className={`inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full font-semibold transition-colors duration-200 ${
+                  className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full font-semibold transition-colors duration-200 ${
                     tab === key ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
                   <Icon className="w-4 h-4" aria-hidden="true" /> {label}
                 </button>
@@ -470,19 +470,22 @@ export default function CallPage() {
           </div>
 
           {/* Step-by-step activity */}
-          <div className="lg:flex-1 min-h-[120px] max-h-52 lg:max-h-none overflow-y-auto bg-white border border-paper-line rounded-2xl px-4 py-3">
-            <h2 className="font-display font-bold text-lg mb-1">{t.doing}</h2>
+          <div className="lg:flex-1 min-h-[120px] max-h-52 lg:max-h-none overflow-y-auto surface px-5 py-4">
+            <h2 className="font-display font-bold text-lg mb-2">{t.doing}</h2>
             {steps.length === 0 ? (
               <p className="text-ink-muted">{t.doingEmpty}</p>
             ) : (
-              <ol className="space-y-1.5" aria-live="polite">
-                {steps.map(s => (
-                  <li key={s.id} className="flex items-start gap-2">
-                    {s.done
-                      ? (s.error ? <AlertTriangle className="w-5 h-5 text-marigold-deep shrink-0 mt-0.5" aria-label="problem" />
-                        : <CheckCircle2 className="w-5 h-5 text-leaf shrink-0 mt-0.5" aria-label="done" />)
-                      : <Loader2 className="w-5 h-5 text-ink-muted animate-spin shrink-0 mt-0.5" aria-label="in progress" />}
-                    <span className={s.done ? 'text-ink-soft' : 'text-ink font-semibold'}>
+              <ol>
+                {steps.map((s, i) => (
+                  <li key={s.id} className="relative flex items-start gap-3 pb-3 last:pb-0">
+                    {i < steps.length - 1 && <span className="absolute left-[11px] top-7 bottom-0 w-px bg-paper-line" aria-hidden="true" />}
+                    <span className="w-6 h-6 shrink-0 flex items-center justify-center bg-white">
+                      {s.done
+                        ? (s.error ? <AlertTriangle className="w-5 h-5 text-marigold-deep" aria-hidden="true" />
+                          : <CheckCircle2 className="w-5 h-5 text-leaf" aria-hidden="true" />)
+                        : <Loader2 className="w-5 h-5 text-ink-muted animate-spin" aria-hidden="true" />}
+                    </span>
+                    <span className={`pt-0.5 ${s.done ? 'text-ink-soft' : 'text-ink font-semibold'}`}>
                       {s.text}
                       {s.error && <span className="block text-sm text-alert">{s.error}</span>}
                     </span>

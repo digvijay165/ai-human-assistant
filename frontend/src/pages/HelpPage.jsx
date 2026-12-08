@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, XCircle, Loader2, Phone } from 'lucide-react'
+import { CheckCircle2, XCircle, Loader2, Phone, Plus } from 'lucide-react'
 import { useLang } from '../lib/lang'
 import { canListen } from '../lib/voice'
+import Footer from '../components/Footer'
 
 function useChecks() {
   const [server, setServer] = useState('checking')
@@ -65,57 +66,78 @@ export default function HelpPage() {
   const { pick } = useLang()
   const { server, groq, mic } = useChecks()
 
-  const Check = ({ state, ok, fail, checking }) => (
-    <li className="flex items-start gap-3 py-3">
+  const Check = ({ state, title, ok, fail, checking }) => (
+    <li className="flex items-start gap-3 py-4">
       {state === 'ok' ? <CheckCircle2 className="w-6 h-6 text-leaf shrink-0" aria-hidden="true" />
         : state === 'checking' ? <Loader2 className="w-6 h-6 text-ink-muted animate-spin shrink-0" aria-hidden="true" />
         : <XCircle className="w-6 h-6 text-alert shrink-0" aria-hidden="true" />}
-      <span className="text-lg">{state === 'ok' ? ok : state === 'checking' ? checking : fail}</span>
+      <span>
+        <span className="block font-semibold text-ink">{title}</span>
+        <span className={`block mt-0.5 text-sm ${state === 'fail' ? 'text-alert' : 'text-ink-muted'}`}>
+          {state === 'ok' ? ok : state === 'checking' ? checking : fail}
+        </span>
+      </span>
     </li>
   )
+  const checking = pick({ en: 'Checking…', hi: 'जाँच हो रही है…' })
+  const allOk = server === 'ok' && groq === 'ok'
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
-      <h1 className="text-4xl font-extrabold">{pick({ en: 'Help', hi: 'मदद' })}</h1>
-
-      <section aria-labelledby="check" className="mt-8 bg-white rounded-2xl border border-paper-line px-6 py-4">
-        <h2 id="check" className="text-xl font-bold pt-2">{pick({ en: 'Is everything ready?', hi: 'क्या सब तैयार है?' })}</h2>
-        <ul className="divide-y divide-paper-line" aria-live="polite">
-          <Check state={server}
-            ok={pick({ en: 'Aarav is running on this computer.', hi: 'Aarav इस कंप्यूटर पर चालू है।' })}
-            fail={pick({ en: 'Aarav is not running. Double-click start-assistant.bat.', hi: 'Aarav चालू नहीं है। start-assistant.bat पर डबल-क्लिक कीजिए।' })}
-            checking={pick({ en: 'Checking…', hi: 'जाँच हो रही है…' })} />
-          <Check state={groq}
-            ok={pick({ en: 'The Groq key is set, so Aarav can think.', hi: 'Groq की चाबी लगी है, Aarav सोच सकता है।' })}
-            fail={pick({ en: 'No Groq key. Put it after GROQ_API_KEY= in backend/.env, then restart.', hi: 'Groq की चाबी नहीं है। backend/.env में GROQ_API_KEY= के बाद लिखें, फिर दोबारा चालू करें।' })}
-            checking={pick({ en: 'Checking…', hi: 'जाँच हो रही है…' })} />
-          <Check state={mic}
-            ok={pick({ en: 'This browser can hear your voice.', hi: 'यह ब्राउज़र आपकी आवाज़ सुन सकता है।' })}
-            fail={pick({ en: 'Voice needs Chrome or Edge. You can still type.', hi: 'बोलने के लिए Chrome या Edge चाहिए। लिखकर बात कर सकते हैं।' })} />
-        </ul>
-      </section>
-
-      <section aria-labelledby="faq" className="mt-12">
-        <h2 id="faq" className="text-2xl font-bold">{pick({ en: 'Common questions', hi: 'आम सवाल' })}</h2>
-        <div className="mt-4 divide-y divide-paper-line border-y border-paper-line">
-          {FAQ.map(({ q, a }) => (
-            <details key={q.en} className="group py-1">
-              <summary className="cursor-pointer list-none flex items-center justify-between gap-4 py-4 min-h-[56px] text-lg font-semibold">
-                {pick(q)}
-                <span className="text-2xl text-ink-muted transition-transform duration-200 group-open:rotate-45" aria-hidden="true">+</span>
-              </summary>
-              <p className="pb-5 text-ink-soft max-w-prose">{pick(a)}</p>
-            </details>
-          ))}
+    <div>
+      <header className="border-b border-paper-line">
+        <div className="page pt-12 pb-10 sm:pt-16 sm:pb-12">
+          <h1 className="text-4xl sm:text-5xl font-extrabold">{pick({ en: 'Help and setup', hi: 'मदद और सेटअप' })}</h1>
+          <p className="lede mt-4">
+            {pick({
+              en: 'Check that Aarav is ready on this computer, and find quick answers to common problems.',
+              hi: 'देखिए कि Aarav इस कंप्यूटर पर तैयार है या नहीं, और आम परेशानियों के जल्दी जवाब पाइए।'
+            })}
+          </p>
         </div>
-      </section>
+      </header>
 
-      <div className="mt-12">
-        <Link to="/assistant" className="btn-call">
-          <Phone className="w-5 h-5" aria-hidden="true" />
-          {pick({ en: 'Talk to Aarav', hi: 'Aarav से बात करें' })}
-        </Link>
+      <div className="page py-12 sm:py-16 grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-12 lg:gap-16 items-start">
+        <section aria-labelledby="check" className="surface px-6 py-5 lg:sticky lg:top-24">
+          <h2 id="check" className="text-xl font-bold">{pick({ en: 'Is everything ready?', hi: 'क्या सब तैयार है?' })}</h2>
+          <ul className="mt-1 divide-y divide-paper-line" aria-live="polite">
+            <Check state={server} checking={checking}
+              title={pick({ en: 'Helper program', hi: 'सहायक प्रोग्राम' })}
+              ok={pick({ en: 'Running on this computer.', hi: 'इस कंप्यूटर पर चालू है।' })}
+              fail={pick({ en: 'Not running. Double-click start-assistant.bat.', hi: 'चालू नहीं है। start-assistant.bat पर डबल-क्लिक कीजिए।' })} />
+            <Check state={groq} checking={checking}
+              title={pick({ en: 'Groq key', hi: 'Groq की चाबी' })}
+              ok={pick({ en: 'Set, so Aarav can think.', hi: 'लगी है, Aarav सोच सकता है।' })}
+              fail={pick({ en: 'Missing. Put it after GROQ_API_KEY= in backend/.env, then restart.', hi: 'नहीं मिली। backend/.env में GROQ_API_KEY= के बाद लिखें, फिर दोबारा चालू करें।' })} />
+            <Check state={mic}
+              title={pick({ en: 'Voice', hi: 'आवाज़' })}
+              ok={pick({ en: 'This browser can hear you.', hi: 'यह ब्राउज़र आपको सुन सकता है।' })}
+              fail={pick({ en: 'Needs Chrome or Edge. You can still type.', hi: 'Chrome या Edge चाहिए। लिखकर बात कर सकते हैं।' })} />
+          </ul>
+          <Link to="/assistant" className={`${allOk ? 'btn-call' : 'btn-quiet'} w-full mt-4`}>
+            <Phone className="w-5 h-5" aria-hidden="true" />
+            {pick({ en: 'Talk to Aarav', hi: 'Aarav से बात करें' })}
+          </Link>
+        </section>
+
+        <section aria-labelledby="faq">
+          <h2 id="faq" className="h-section">{pick({ en: 'Common questions', hi: 'आम सवाल' })}</h2>
+          <div className="mt-6 divide-y divide-paper-line border-y border-paper-line">
+            {FAQ.map(({ q, a }) => (
+              <details key={q.en} className="group">
+                <summary className="cursor-pointer list-none flex items-center justify-between gap-4 py-5 min-h-[56px] text-lg font-semibold text-ink hover:text-ink-soft [&::-webkit-details-marker]:hidden">
+                  {pick(q)}
+                  <span className="w-9 h-9 shrink-0 rounded-full bg-white border border-paper-line flex items-center justify-center transition-transform duration-200 group-open:rotate-45" aria-hidden="true">
+                    <Plus className="w-4 h-4" />
+                  </span>
+                </summary>
+                <p className="pb-6 -mt-1 text-ink-soft max-w-prose">{pick(a)}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       </div>
+
+      <Footer />
     </div>
   )
 }

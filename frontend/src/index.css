@@ -28,6 +28,13 @@
   .btn-ink { @apply btn bg-ink text-white hover:bg-ink-soft px-5 py-2.5; }
   .btn-quiet { @apply btn bg-white text-ink border border-paper-line hover:border-ink/40 px-5 py-2.5; }
 
+  /* Page rhythm */
+  .page { @apply max-w-page mx-auto px-4 sm:px-6 lg:px-8; }
+  .section { @apply py-16 sm:py-20 lg:py-24; }
+  .h-section { @apply text-3xl sm:text-4xl font-bold; }
+  .lede { @apply text-lg text-ink-soft max-w-measure; }
+  .surface { @apply bg-white border border-paper-line rounded-card shadow-card; }
+
   .field {
     @apply w-full bg-white border border-paper-line rounded-xl px-4 py-3 text-ink placeholder-ink-faint
            focus:outline-none focus:border-ink focus:ring-2 focus:ring-marigold/40;

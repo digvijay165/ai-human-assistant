@@ -13,7 +13,7 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 bg-paper/90 backdrop-blur border-b border-paper-line">
-      <nav className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
+      <nav className="page h-16 flex items-center gap-3">
         <Link to="/" className="flex items-center gap-2 mr-auto rounded-lg" aria-label="Aarav home">
           <img src="/favicon.svg" alt="" width="36" height="36" className="w-9 h-9" />
           <span translate="no" className="font-display font-bold text-2xl text-ink leading-none pt-1">Aarav</span>
