@@ -85,17 +85,12 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* The filled form, stamped */}
+        {/* A real form filled in by Aarav */}
         <figure className="relative mx-auto w-full max-w-[34rem]">
           <div className="bg-white rounded-2xl shadow-slip p-2 rotate-[1.2deg]">
             <img src="/images/form-filling.jpg" width="800" height="630" loading="eager" fetchpriority="high"
               alt={pick({ en: 'A complaint form filled in by Aarav: name Ramesh Kumar, city Jaipur, complaint type Theft.', hi: 'Aarav द्वारा भरा गया शिकायत फ़ॉर्म: नाम रमेश कुमार, शहर जयपुर, शिकायत चोरी।' })}
               className="rounded-xl w-full h-auto" />
-          </div>
-          <div className="absolute -bottom-6 -left-3 sm:-left-8">
-            <div className="stamp text-2xl sm:text-3xl bg-paper/90">
-              {pick({ en: 'Sent only with your yes', hi: 'आपकी हाँ के बाद ही' })}
-            </div>
           </div>
           <figcaption className="sr-only">{pick({ en: 'Example of a filled form', hi: 'भरे हुए फ़ॉर्म का उदाहरण' })}</figcaption>
         </figure>

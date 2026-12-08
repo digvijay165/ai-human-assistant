@@ -32,16 +32,6 @@
     @apply w-full bg-white border border-paper-line rounded-xl px-4 py-3 text-ink placeholder-ink-faint
            focus:outline-none focus:border-ink focus:ring-2 focus:ring-marigold/40;
   }
-
-  /* The rubber stamp: our one bold motif, meaning "approved by you" */
-  .stamp {
-    @apply font-display font-extrabold text-marigold-deep border-[3px] border-marigold-deep rounded-lg px-3 py-1
-           leading-none tracking-wide;
-    transform: rotate(-8deg);
-    mix-blend-mode: multiply;
-    background-image: radial-gradient(circle at 30% 40%, transparent 0 1px, rgba(255,255,255,.35) 1px 2px, transparent 2px);
-    background-size: 7px 7px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
