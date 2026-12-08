@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { v4 as uuidv4 } from 'uuid'
 import {
   Mic, Video, VideoOff, Volume2, VolumeX, PhoneOff, Phone, Send, Monitor, FolderKanban,
-  Loader2, CheckCircle2, AlertTriangle, Siren, FileText, Search, ListChecks, Ear
+  Loader2, CheckCircle2, AlertTriangle, Siren, FileText, Search, ListChecks, Ear, Keyboard, MessagesSquare
 } from 'lucide-react'
 import Avatar3D from '../components/Avatar3D'
 import LiveScreen from '../components/LiveScreen'
@@ -26,7 +26,9 @@ const T = {
     speak: 'Speak', stop: 'Stop', auto: 'Auto listen', camera: 'Camera', sound: 'Sound', end: 'End call',
     screen: 'Live screen', work: 'My work',
     doing: 'What Aarav is doing', doingEmpty: 'Each step Aarav takes will appear here, and he will say it out loud.',
-    tryThese: 'Start the call and just speak. Or tap one of these:', you: 'You', send: 'Send'
+    you: 'You', send: 'Send', orSay: 'Or start with one of these:',
+    tapToSpeak: 'Tap to speak', tapToStop: 'Tap when done', interrupt: 'Tap to interrupt',
+    typeInstead: 'Type instead', showLog: 'Show conversation', hideLog: 'Hide conversation'
   },
   hi: {
     greeting: 'नमस्ते! मैं Aarav हूँ। बताइए, आपका क्या काम है? मैं स्क्रीन पर आपके साथ करूँगा।',
@@ -42,7 +44,9 @@ const T = {
     speak: 'बोलिए', stop: 'रोकें', auto: 'अपने-आप सुने', camera: 'कैमरा', sound: 'आवाज़', end: 'कॉल ख़त्म',
     screen: 'लाइव स्क्रीन', work: 'मेरा काम',
     doing: 'Aarav क्या कर रहा है', doingEmpty: 'Aarav का हर क़दम यहाँ दिखेगा, और वह उसे बोलकर भी बताएगा।',
-    tryThese: 'कॉल शुरू कीजिए और बस बोलिए। या इनमें से कोई दबाइए:', you: 'आप', send: 'भेजें'
+    you: 'आप', send: 'भेजें', orSay: 'या इनमें से किसी से शुरू कीजिए:',
+    tapToSpeak: 'बोलने के लिए दबाएँ', tapToStop: 'बोल चुके तो दबाएँ', interrupt: 'बीच में बोलें',
+    typeInstead: 'लिखकर बताएँ', showLog: 'पूरी बातचीत देखें', hideLog: 'बातचीत छिपाएँ'
   }
 }
 
@@ -74,6 +78,8 @@ export default function CallPage() {
   const [tab, setTab] = useState('screen')
   const [seconds, setSeconds] = useState(0)
   const [typed, setTyped] = useState('')
+  const [showTyping, setShowTyping] = useState(false)
+  const [showLog, setShowLog] = useState(false)
   const [connected, setConnected] = useState(false)
   const [panelRefresh, setPanelRefresh] = useState(0)
   const [listenCooldown, setListenCooldown] = useState(0)
@@ -108,7 +114,7 @@ export default function CallPage() {
 
   useEffect(() => speaker.onChange((b) => setSpeaking(b)), [])
   useEffect(() => { speaker.muted = muted; if (muted) speaker.stop() }, [muted])
-  useEffect(() => { const el = transcriptRef.current; if (el) el.scrollTop = el.scrollHeight }, [messages, interim])
+  useEffect(() => { const el = transcriptRef.current; if (el) el.scrollTop = el.scrollHeight }, [messages, interim, showLog])
 
   useEffect(() => {
     if (!inCall) return
@@ -289,6 +295,10 @@ export default function CallPage() {
 
   const mood = listening ? 'listening' : speaking ? 'speaking' : busy ? 'thinking' : 'neutral'
   const status = !inCall ? t.waiting : listening ? t.listening : busy ? t.thinking : speaking ? t.speaking : t.ready
+  const last = messages[messages.length - 1]
+  const lastUser = last?.role === 'user' ? last.text : ''
+  const notice = last?.role === 'system' && !busy ? last.text : ''
+  const talkLabel = listening ? t.tapToStop : busy ? t.thinking : speaking ? t.interrupt : t.tapToSpeak
   const statusTone = listening ? 'bg-alert text-white' : busy ? 'bg-marigold text-ink' : speaking ? 'bg-leaf text-white' : 'bg-white/90 text-ink'
 
   return (
@@ -297,84 +307,129 @@ export default function CallPage() {
         {/* ---------------- LEFT: the call ---------------- */}
         <section aria-label={t.onCall} className="flex flex-col gap-3 min-h-0">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <p className="flex items-center gap-2 font-semibold text-ink" aria-live="polite">
+            <p className="flex items-center gap-2 font-semibold text-ink">
               <span className={`w-2.5 h-2.5 rounded-full ${inCall ? 'bg-alert animate-pulse' : connected ? 'bg-leaf' : 'bg-ink-faint'}`} aria-hidden="true" />
               {inCall ? t.onCall : connected ? t.online : t.offline}
               {inCall && <span className="tabular-nums text-ink-muted font-normal">{fmtTime(seconds)}</span>}
             </p>
+            {messages.length > 0 && (
+              <button onClick={() => setShowLog(!showLog)} aria-expanded={showLog}
+                className="inline-flex items-center gap-2 min-h-[40px] px-3 rounded-full text-ink-muted hover:text-ink hover:bg-paper-deep transition-colors duration-200">
+                <MessagesSquare className="w-4 h-4" aria-hidden="true" /> {showLog ? t.hideLog : t.showLog}
+              </button>
+            )}
           </div>
 
-          {/* Avatar tile */}
-          <div className="relative rounded-3xl overflow-hidden bg-gradient-to-b from-ink-soft to-ink h-[44vh] lg:h-auto lg:flex-[3] min-h-[280px] shadow-lift">
+          {/* Aarav, face to face */}
+          <div className="relative rounded-3xl overflow-hidden bg-gradient-to-b from-ink-soft to-ink h-[52vh] lg:h-auto lg:flex-1 min-h-[300px] shadow-lift">
             <Avatar3D mood={mood} />
 
-            <span className={`absolute top-3 right-3 px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1.5 ${statusTone}`} aria-live="polite">
+            <span className={`absolute top-3 right-3 px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1.5 ${statusTone}`}>
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}{status}
             </span>
 
             {camOn && (
               <video ref={camRef} autoPlay muted playsInline aria-label={t.camera}
-                className="absolute bottom-20 right-3 w-32 h-24 object-cover rounded-xl border-2 border-white/60 shadow-lg -scale-x-100" />
+                className="absolute top-3 left-3 w-28 h-20 sm:w-32 sm:h-24 object-cover rounded-xl border-2 border-white/60 shadow-lg -scale-x-100" />
             )}
 
-            {inCall && (interim || caption) && (
-              <div className="absolute bottom-3 inset-x-3">
-                <p className={`mx-auto max-w-[95%] text-center text-base leading-snug px-4 py-2 rounded-xl bg-ink/85 line-clamp-3 ${interim ? 'text-marigold-tint' : 'text-white'}`}>
-                  {interim ? `${t.you}: ${interim}` : caption}
-                </p>
+            {/* Live subtitles: what you said, then what Aarav says */}
+            {inCall && (
+              <div className="absolute bottom-3 inset-x-3 flex flex-col items-center gap-2" aria-live="polite">
+                {(interim || lastUser) && (
+                  <p className="max-w-[92%] text-center text-sm sm:text-base px-3 py-1.5 rounded-xl bg-ink/70 text-marigold-tint">
+                    <span className="line-clamp-2">{t.you}: {interim || lastUser}</span>
+                  </p>
+                )}
+                {notice ? (
+                  <p className="max-w-[95%] text-center text-base px-4 py-2 rounded-xl bg-marigold text-ink font-semibold">{notice}</p>
+                ) : caption && !interim ? (
+                  <p className="max-w-[95%] text-center text-base leading-snug px-4 py-2 rounded-xl bg-ink/80 text-white"><span className="line-clamp-3">{caption}</span></p>
+                ) : null}
               </div>
             )}
 
+            {/* Before the call: one clear action, plus things to say */}
             {!inCall && (
-              <div className="absolute inset-0 flex flex-col items-center justify-end pb-8 px-4 bg-gradient-to-t from-ink/80 via-ink/20 to-transparent">
+              <div className="absolute inset-0 flex flex-col items-center justify-end gap-4 pb-6 px-4 bg-gradient-to-t from-ink/85 via-ink/30 to-transparent">
                 <button onClick={startCall} disabled={!connected} className="btn-call shadow-lift">
                   <Phone className="w-5 h-5" aria-hidden="true" /> {t.start}
                 </button>
-                {!connected && <p className="text-white/90 text-sm mt-3 text-center">{t.offline}</p>}
-                {connected && !canListen && <p className="text-marigold-tint text-sm mt-3 text-center">{t.noVoice}</p>}
+                {!connected && <p className="text-white/90 text-sm text-center">{t.offline}</p>}
+                {connected && !canListen && <p className="text-marigold-tint text-sm text-center">{t.noVoice}</p>}
+                {connected && (
+                  <div className="text-center">
+                    <p className="text-white/85 text-sm mb-2">{t.orSay}</p>
+                    <div className="flex flex-wrap gap-2 justify-center">
+                      {EXAMPLES.map(ex => (
+                        <button key={ex.en} onClick={() => tryExample(ex)}
+                          className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-sm font-medium transition-colors duration-200">
+                          <ex.icon className="w-4 h-4" aria-hidden="true" /> {lang === 'hi' ? ex.hi : ex.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* Controls, each with a visible label */}
-          <div className="flex items-start justify-center gap-2 sm:gap-4">
-            <Ctrl label={listening ? t.stop : t.speak} onClick={listening ? stopListening : startListening}
-              disabled={!inCall || busy || !canListen} tone={listening ? 'alert' : 'ink'} pressed={listening}>
-              <Mic className="w-5 h-5" aria-hidden="true" />
-            </Ctrl>
-            <Ctrl label={t.auto} onClick={() => setHandsFree(!handsFree)} disabled={!inCall || !canListen} pressed={handsFree}
-              tone={handsFree ? 'leaf' : 'quiet'}>
-              <Ear className="w-5 h-5" aria-hidden="true" />
-            </Ctrl>
-            <Ctrl label={t.camera} onClick={toggleCam} pressed={camOn} tone={camOn ? 'ink' : 'quiet'}>
-              {camOn ? <Video className="w-5 h-5" aria-hidden="true" /> : <VideoOff className="w-5 h-5" aria-hidden="true" />}
-            </Ctrl>
-            <Ctrl label={t.sound} onClick={() => setMuted(!muted)} pressed={!muted} tone={muted ? 'quiet' : 'ink'}>
-              {muted ? <VolumeX className="w-5 h-5" aria-hidden="true" /> : <Volume2 className="w-5 h-5" aria-hidden="true" />}
-            </Ctrl>
-            {inCall && (
-              <Ctrl label={t.end} onClick={endCall} tone="alert" wide>
-                <PhoneOff className="w-5 h-5" aria-hidden="true" />
-              </Ctrl>
-            )}
-          </div>
+          {/* Talk bar: one big button to speak, small controls around it */}
+          {inCall && (
+            <div className="flex items-center justify-center gap-3 sm:gap-6">
+              <div className="flex gap-2 sm:gap-3">
+                <Ctrl label={t.auto} onClick={() => setHandsFree(!handsFree)} disabled={!canListen} pressed={handsFree}
+                  tone={handsFree ? 'leaf' : 'quiet'}>
+                  <Ear className="w-5 h-5" aria-hidden="true" />
+                </Ctrl>
+                <Ctrl label={t.camera} onClick={toggleCam} pressed={camOn} tone={camOn ? 'ink' : 'quiet'}>
+                  {camOn ? <Video className="w-5 h-5" aria-hidden="true" /> : <VideoOff className="w-5 h-5" aria-hidden="true" />}
+                </Ctrl>
+              </div>
 
-          {/* Conversation */}
-          <div className="flex-[2] min-h-[200px] flex flex-col bg-white border border-paper-line rounded-2xl overflow-hidden">
-            <div ref={transcriptRef} className="flex-1 overflow-y-auto p-4 space-y-2" aria-live="polite">
-              {messages.length === 0 && (
-                <div className="text-center py-2">
-                  <p className="mb-3 text-ink-muted">{t.tryThese}</p>
-                  <div className="flex flex-wrap gap-2 justify-center">
-                    {EXAMPLES.map(ex => (
-                      <button key={ex.en} onClick={() => tryExample(ex)} disabled={!connected}
-                        className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-paper border border-paper-line hover:border-ink/40 text-ink font-medium transition-colors duration-200 disabled:opacity-50">
-                        <ex.icon className="w-4 h-4 text-leaf" aria-hidden="true" /> {lang === 'hi' ? ex.hi : ex.en}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <div className="flex flex-col items-center gap-1.5 w-28">
+                <button onClick={listening ? stopListening : startListening} disabled={busy || !canListen}
+                  aria-label={talkLabel} aria-pressed={listening}
+                  className={`relative w-20 h-20 rounded-full flex items-center justify-center text-white shadow-lift transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
+                    listening ? 'bg-alert' : 'bg-leaf hover:bg-leaf-deep'}`}>
+                  {listening && <span className="absolute inset-0 rounded-full bg-alert/40 animate-ping" aria-hidden="true" />}
+                  {busy ? <Loader2 className="w-8 h-8 animate-spin relative" aria-hidden="true" /> : <Mic className="w-8 h-8 relative" aria-hidden="true" />}
+                </button>
+                <span className="text-sm font-semibold text-ink text-center leading-tight" aria-hidden="true">{talkLabel}</span>
+              </div>
+
+              <div className="flex gap-2 sm:gap-3">
+                <Ctrl label={t.sound} onClick={() => setMuted(!muted)} pressed={!muted} tone={muted ? 'quiet' : 'ink'}>
+                  {muted ? <VolumeX className="w-5 h-5" aria-hidden="true" /> : <Volume2 className="w-5 h-5" aria-hidden="true" />}
+                </Ctrl>
+                <Ctrl label={t.end} onClick={endCall} tone="alert">
+                  <PhoneOff className="w-5 h-5" aria-hidden="true" />
+                </Ctrl>
+              </div>
+            </div>
+          )}
+
+          {/* Typing is a fallback, not the main way to talk */}
+          {(showTyping || !canListen) ? (
+            <form onSubmit={(e) => { e.preventDefault(); if (!typed.trim()) return; if (!inCall) startCall(); handleSpeech(typed); setTyped('') }}
+              className="flex items-center gap-2">
+              <label htmlFor="typed" className="sr-only">{t.placeholder}</label>
+              <input id="typed" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t.placeholder} disabled={busy}
+                autoComplete="off" className="field !py-2.5" />
+              <button type="submit" disabled={!typed.trim() || busy} aria-label={t.send} className="btn-ink !rounded-xl !px-4 min-h-[46px]">
+                <Send className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </form>
+          ) : (
+            <button onClick={() => setShowTyping(true)}
+              className="self-center inline-flex items-center gap-2 min-h-[40px] px-3 rounded-full text-ink-muted hover:text-ink underline underline-offset-4">
+              <Keyboard className="w-4 h-4" aria-hidden="true" /> {t.typeInstead}
+            </button>
+          )}
+
+          {/* Full conversation, only when asked for */}
+          {showLog && messages.length > 0 && (
+            <div ref={transcriptRef} className="max-h-60 lg:max-h-48 overflow-y-auto bg-white border border-paper-line rounded-2xl p-4 space-y-2">
               {messages.map(m => (
                 <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : m.role === 'system' ? 'justify-center' : 'justify-start'}`}>
                   <div className={`max-w-[85%] px-4 py-2 whitespace-pre-wrap ${
@@ -386,17 +441,7 @@ export default function CallPage() {
                 </div>
               ))}
             </div>
-            <form onSubmit={(e) => { e.preventDefault(); if (!typed.trim()) return; if (!inCall) startCall(); handleSpeech(typed); setTyped('') }}
-              className="flex items-center gap-2 p-2 border-t border-paper-line">
-              <label htmlFor="typed" className="sr-only">{t.placeholder}</label>
-              <input id="typed" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t.placeholder} disabled={busy}
-                autoComplete="off" className="field !py-2.5" />
-              <button type="submit" disabled={!typed.trim() || busy} aria-label={t.send}
-                className="btn-ink !rounded-xl !px-4 min-h-[46px]">
-                {busy ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <Send className="w-5 h-5" aria-hidden="true" />}
-              </button>
-            </form>
-          </div>
+          )}
         </section>
 
         {/* ---------------- RIGHT: live working screen ---------------- */}
