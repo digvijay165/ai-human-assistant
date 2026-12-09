@@ -11,15 +11,13 @@ const T = {
     player: 'Video player', play: 'Play', pause: 'Pause', louder: 'Volume up', softer: 'Volume down',
     mute: 'Sound off', unmute: 'Sound on', volume: 'Volume', back: 'Back 10 seconds', forward: 'Forward 10 seconds',
     restart: 'Play from the start', speed: 'Speed', full: 'Full screen', exitFull: 'Exit full screen',
-    seek: 'Position in the video', mine: 'Play in my own browser', close: 'Close the player',
-    hint: 'You can also say “volume up”, “pause” or “aage karo”.'
+    seek: 'Position in the video', mine: 'Play in my own browser', close: 'Close the player'
   },
   hi: {
     player: 'वीडियो प्लेयर', play: 'चलाएँ', pause: 'रोकें', louder: 'आवाज़ बढ़ाएँ', softer: 'आवाज़ कम करें',
     mute: 'आवाज़ बंद', unmute: 'आवाज़ चालू', volume: 'आवाज़', back: '10 सेकंड पीछे', forward: '10 सेकंड आगे',
     restart: 'शुरू से चलाएँ', speed: 'रफ़्तार', full: 'पूरी स्क्रीन', exitFull: 'पूरी स्क्रीन बंद',
-    seek: 'वीडियो में जगह', mine: 'अपने ब्राउज़र में चलाएँ', close: 'प्लेयर बंद करें',
-    hint: 'आप बोल भी सकते हैं: “आवाज़ बढ़ाओ”, “रोको”, “आगे करो”।'
+    seek: 'वीडियो में जगह', mine: 'अपने ब्राउज़र में चलाएँ', close: 'प्लेयर बंद करें'
   }
 }
 
@@ -155,6 +153,22 @@ export default function MediaPlayer ({ videoId, onClose }) {
   }, [post])
 
   useEffect(() => media.attach({ command, duck }), [command, duck])
+
+  // Controls fade away after a few seconds of no mouse movement while playing.
+  const [awake, setAwake] = useState(true)
+  const hovering = useRef(false)
+  const controls = useRef(null)
+  const hideTimer = useRef(null)
+  const poke = useCallback(() => {
+    setAwake(true)
+    clearTimeout(hideTimer.current)
+    hideTimer.current = setTimeout(() => {
+      const el = document.activeElement
+      const keyboardInside = controls.current?.contains(el) && el.matches(':focus-visible')
+      if (!hovering.current && !keyboardInside) setAwake(false)
+    }, 2500)
+  }, [])
+  useEffect(() => { poke(); return () => clearTimeout(hideTimer.current) }, [poke])
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
   // Keyboard shortcuts while the player area has focus.
@@ -170,21 +184,27 @@ export default function MediaPlayer ({ videoId, onClose }) {
   const VolIcon = vol === 0 ? VolumeX : vol < 50 ? Volume1 : Volume2
   const btn = 'w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-white hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white'
 
-  return (
-    <div ref={box} onKeyDown={onKeyDown} className="absolute inset-0 bg-black flex flex-col">
-      <div className="relative flex-1 min-h-0">
-        <iframe ref={frame} key={videoId} title={t.player} onLoad={onLoad} className="absolute inset-0 w-full h-full border-0"
-          src={`${ORIGIN}/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-        {toast && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/75 text-white text-lg font-semibold px-5 py-2 rounded-full pointer-events-none" aria-live="polite">
-            {toast}
-          </div>
-        )}
-      </div>
+  const shown = awake || !playing
 
-      {/* Controls */}
-      <div className="bg-[#14121f] text-white px-3 pt-2 pb-2.5">
+  return (
+    <div ref={box} onKeyDown={onKeyDown} onFocus={poke} className="absolute inset-0 bg-black">
+      <iframe ref={frame} key={videoId} title={t.player} onLoad={onLoad} className="absolute inset-0 w-full h-full border-0"
+        src={`${ORIGIN}/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+      {toast && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/75 text-white text-lg font-semibold px-5 py-2 rounded-full pointer-events-none" aria-live="polite">
+          {toast}
+        </div>
+      )}
+
+      {/* While hidden, moving the mouse or tapping near the bottom brings the controls back. */}
+      {!shown && (
+        <div className="absolute inset-x-0 bottom-0 h-24" onMouseMove={poke} onTouchStart={poke} onClick={poke} aria-hidden="true" />
+      )}
+
+      {/* Controls: hide while the video plays, come back on mouse move, tap or pause */}
+      <div ref={controls} onMouseEnter={() => { hovering.current = true; poke() }} onMouseMove={poke} onMouseLeave={() => { hovering.current = false; poke() }}
+        className={`absolute inset-x-0 bottom-0 text-white px-3 pt-8 pb-2.5 bg-gradient-to-t from-black/90 via-black/70 to-transparent transition-opacity duration-300 ${shown ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         <div className="flex items-center gap-2 text-xs tabular-nums text-white/70">
           <span>{fmt(info.time)}</span>
           <label className="sr-only" htmlFor="seek">{t.seek}</label>
@@ -233,7 +253,6 @@ export default function MediaPlayer ({ videoId, onClose }) {
             )}
           </div>
         </div>
-        <p className="hidden lg:block mt-1 text-xs text-white/55">{t.hint}</p>
       </div>
     </div>
   )
