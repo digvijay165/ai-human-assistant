@@ -313,6 +313,61 @@ def tool_play_on_youtube(query: str) -> Dict[str, Any]:
     return {"playing_on_live_screen_with_sound": video}
 
 
+def tool_explain_page() -> Dict[str, Any]:
+    """What is on the live screen, so the assistant can explain it in simple words."""
+    from .browser_agent import browser
+    if not browser.is_open:
+        return {"error": "No website is open on the live screen."}
+    main = browser.page_text()
+    fields = browser.read()["page"].split("\n")
+    return {
+        "title": main["title"], "url": main["url"],
+        "page_text": main["text"][:3500],
+        "fields_and_buttons": "\n".join(fields[1:40]),
+        "instruction": "Explain this page to someone new to computers, in 2-4 short spoken sentences: what the page is "
+                       "(and whose website, official or not), what they can do here, and the next step or what to keep "
+                       "ready. If it asks for OTP/PIN/payment or the site looks fake, warn them. No lists, no [ids].",
+    }
+
+
+def tool_read_aloud(source: str = "page", style: str = "exact") -> Dict[str, Any]:
+    """Text to read out: the live screen page, or a file in the work folder."""
+    from .browser_agent import browser
+    if source in ("", "page", "screen", "live screen"):
+        if not browser.is_open:
+            return {"error": "No website is open on the live screen. Ask what to read."}
+        got = browser.page_text()
+        title, text = got["title"], got["text"]
+    else:
+        doc = tool_read_document(source)
+        if doc.get("error"):
+            return doc
+        title, text = doc["filename"], doc["text"]
+    text = re.sub(r"\n{2,}", "\n", text).strip()
+    if not text:
+        return {"error": "There is no text to read on it."}
+    if style == "simple":
+        return {"title": title, "content": text[:4000],
+                "instruction": "Read this out in simple words in the user's language: the main points only, "
+                               "up to 8 short spoken sentences, no lists. Translate if needed."}
+    # Exact reading: the app speaks the text itself, so the reply only needs one short line.
+    return {"title": title, "read_aloud_text": text[:3000], "more_left": len(text) > 3000,
+            "instruction": "The app is now reading this text aloud. Reply with ONE short line only, e.g. "
+                           "'Reading it now.' Do not repeat the text."}
+
+
+def tool_scan_document(document: str = "") -> Dict[str, Any]:
+    # The app opens its camera scanner when it sees this step; the details come back as the user's next message.
+    return {"scanner_opened": True,
+            "instruction": "Tell the user in ONE short sentence to hold the document flat, in good light, "
+                           "and tap 'Take photo' (or choose a photo). Do not ask them to say the numbers."}
+
+
+def tool_check_scam(message: str) -> Dict[str, Any]:
+    from .scamcheck import check_message
+    return check_message(message)
+
+
 MEDIA_ACTIONS = ["play", "pause", "volume_up", "volume_down", "set_volume", "mute", "unmute",
                  "forward", "back", "restart", "faster", "slower", "normal_speed", "fullscreen", "stop"]
 
@@ -466,6 +521,10 @@ TOOL_FUNCS = {
     "web_search": tool_web_search,
     "play_on_youtube": tool_play_on_youtube,
     "control_media": tool_control_media,
+    "explain_page": tool_explain_page,
+    "read_aloud": tool_read_aloud,
+    "check_scam": tool_check_scam,
+    "scan_document": tool_scan_document,
     "browser_read_page": tool_browser_read_page,
     "browser_fill": tool_browser_fill,
     "browser_fill_form": tool_browser_fill_form,
@@ -529,6 +588,18 @@ TOOLS = [
         {"action": {"type": "string", "enum": MEDIA_ACTIONS},
          "value": {"type": "number", "description": "Only for set_volume (0-100) or seconds for forward/back."}},
         ["action"]),
+    _fn("explain_page", "Explain the page on the live screen in simple words: what it is, what can be done there, the next step."),
+    _fn("read_aloud", "Read text out loud for the user: the page on the live screen, or a document in the work folder.",
+        {"source": {**S, "description": "'page' for the live screen, or a filename from the work folder"},
+         "style": {"type": "string", "enum": ["exact", "simple"],
+                   "description": "Use 'exact' (read the words as written) for 'read it', 'read out loud', 'padh ke sunao'. "
+                                  "Use 'simple' ONLY if the user asks to explain, simplify, summarise or translate it."}}),
+    _fn("scan_document", "Open the camera so the user can show an ID card or bill (Aadhaar, PAN, voter ID, licence, "
+        "electricity bill...). The app reads name, numbers and address from it and sends them to you to fill forms.",
+        {"document": {**S, "description": "Which document, if said, e.g. 'Aadhaar card'"}}),
+    _fn("check_scam","Check whether an SMS, WhatsApp message, email, call or link the user got is a fraud/scam.",
+        {"message": {**S, "description": "The full message, link or what the caller said, exactly as the user gave it"}},
+        ["message"]),
     _fn("web_search", "Search the web on the live screen and get the results.", {"query": S}, ["query"]),
     _fn("open_in_my_browser", "Open a link in the user's OWN browser (only for sites needing their login, like Gmail or bank sites).", {"url": S}, ["url"]),
     _fn("open_app", "Open a desktop app: " + ", ".join(sorted(APPS)) + ", or 'work folder'.", {"name": S}, ["name"]),
@@ -569,6 +640,18 @@ How to work:
 1. ACT FIRST. Every command gets a tool call in this turn. Do not ask "which one?" or "what would you like?"
    when a sensible choice exists - make it yourself. "Play an Arijit Singh song" -> play_on_youtube a popular one.
    "Louder", "awaaz kam karo", "pause", "aage badhao" while something plays -> control_media.
+   "What is this page?", "yeh kya hai", "samjhao" -> explain_page. "Read it out", "padh ke sunao" -> read_aloud
+   (style simple if they want it explained or in another language). "Is this message/call/link a fraud?",
+   "yeh SMS sahi hai?" -> check_scam with the full message; if they have not given it yet, ask them to read it
+   out or paste it. For explain_page, read_aloud and check_scam follow the tool's instruction on reply length.
+   "Scan my Aadhaar", "card dikhata houn", or a form needing ID/address details you don't have -> scan_document
+   (offer it instead of asking them to read out long numbers).
+9. Scanned documents: when a message says the user scanned a document, use ONLY those details. If a form is open,
+   fill every matching field in ONE browser_fill_form call (never submit), then say in short what you filled and
+   which fields marked REQUIRED are still EMPTY (do not list optional ones). If no form is open, say in one
+   sentence what was read and ask what to fill.
+   Never tick "I confirm / I agree / I declare / consent" boxes from scanned details: the user ticks those.
+   Never read out full Aadhaar/PAN numbers aloud; say "your Aadhaar number" instead.
    "Open Notepad" -> open it and stop. "Remind me ..." -> add_task.
    Questions and "search/find/check X" (trains, prices, news, how-to) -> web_search, not open_website.
    Use open_website only for a site the user names or a form to fill.
@@ -613,6 +696,10 @@ NARRATION = {
         "open_website": "Opening {site}.",
         "web_search": "Searching for {query}.",
         "play_on_youtube": "Playing {query}.",
+        "explain_page": "Looking at this page.",
+        "read_aloud": "Reading it out for you.",
+        "scan_document": "Opening the camera.",
+        "check_scam": "Checking the message for fraud signs.",
         "browser_read_page": "Reading the page.",
         "browser_fill": "Filling {label}.",
         "browser_point": "Look here: {label}.",
@@ -633,6 +720,10 @@ NARRATION = {
         "open_website": "{site} खोली जा रही है।",
         "web_search": "{query} खोजा जा रहा है।",
         "play_on_youtube": "{query} चलाया जा रहा है।",
+        "explain_page": "यह पेज देखा जा रहा है।",
+        "read_aloud": "पढ़कर सुनाया जा रहा है।",
+        "scan_document": "कैमरा खोला जा रहा है।",
+        "check_scam": "मैसेज में धोखाधड़ी के निशान देखे जा रहे हैं।",
         "browser_read_page": "पेज पढ़ा जा रहा है।",
         "browser_fill": "{label} भरा जा रहा है।",
         "browser_point": "यहाँ देखिए: {label}।",

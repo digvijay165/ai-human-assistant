@@ -76,7 +76,25 @@ READ_PAGE_JS = r"""
 }
 """
 
-BODY_TEXT_JS = "() => document.body.innerText.replace(/\\s+/g, ' ')"
+MAIN_TEXT_JS = r"""
+() => {
+  const root = document.querySelector('main, article, [role=main], #main, #content, .content') || document.body;
+  const clone = root.cloneNode(true);
+  clone.querySelectorAll('nav, header, footer, aside, script, style, noscript, svg, [role=navigation], [aria-hidden=true], .menu, .navbar, .footer, .breadcrumb, .cookie')
+    .forEach((el) => el.remove());
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1200px';
+  host.appendChild(clone);
+  document.body.appendChild(host);
+  let text = clone.innerText || '';
+  host.remove();
+  text = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l.length > 1).join('\n');
+  if (text.length < 200) text = document.body.innerText.split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+  return { title: document.title, text: text.slice(0, 6000) };
+}
+"""
+
+BODY_TEXT_JS ="() => document.body.innerText.replace(/\\s+/g, ' ')"
 
 # Fields the browser itself would refuse to submit (required/pattern/type checks).
 INVALID_FIELDS_JS = r"""
@@ -192,6 +210,12 @@ class BrowserController:
             self._quiet_media()
         self._shot()
         return {"opened": self.page.url, "title": self.page.title()}
+
+    def _page_text(self):
+        """The page's main readable text (for reading aloud and explaining), with menus and footers left out."""
+        self._ensure()
+        data = self.page.evaluate(MAIN_TEXT_JS)
+        return {"title": data["title"], "url": self.page.url, "text": data["text"]}
 
     def _read(self):
         self._ensure()
@@ -377,6 +401,7 @@ class BrowserController:
     # ---------- public (blocking) API used by the work agent tools
     def open(self, url): return self.run(self._open, url)
     def read(self): return self.run(self._read)
+    def page_text(self): return self.run(self._page_text)
     def fill(self, element_id, value): return self.run(self._fill, element_id, value)
     def fill_many(self, fields): return self.run(self._fill_many, fields)
     def click(self, element_id): return self.run(self._click, element_id)

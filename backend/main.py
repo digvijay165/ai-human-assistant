@@ -48,7 +48,8 @@ from api import (
     avatar_routes,
     task_routes,
     work_agent,
-    browser_agent
+    browser_agent,
+    scan_routes
 )
 
 # Include all routers
@@ -59,6 +60,7 @@ app.include_router(task_routes.router, prefix="/api/tasks", tags=["Tasks"])
 app.include_router(work_agent.router, prefix="/api/work", tags=["Work"])
 app.include_router(browser_agent.router, prefix="/api/browser", tags=["Browser"])
 app.include_router(browser_agent.demo_router, prefix="/demo", tags=["Demo"])
+app.include_router(scan_routes.router, prefix="/api/scan", tags=["Scan"])
 
 # WebSocket for real-time communication
 class ConnectionManager:

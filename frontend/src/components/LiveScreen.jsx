@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Globe, Lock, ShieldCheck, Pencil, Keyboard, MousePointerClick, X, CornerDownLeft, Delete,
   ArrowLeft, ArrowRight, RotateCw, Home, ExternalLink, Search, ChevronUp, ChevronDown,
-  AppWindow, FileWarning, Landmark, Fingerprint, Receipt, ShieldAlert, Smartphone, ShoppingBag, Youtube
+  AppWindow, FileWarning, Landmark, Fingerprint, Receipt, ShieldAlert, Smartphone, ShoppingBag, Youtube,
+  Lightbulb, Volume2
 } from 'lucide-react'
 import { useLang } from '../lib/lang'
 import MediaPlayer from './MediaPlayer'
@@ -23,7 +24,9 @@ const T = {
     up: 'Scroll up', down: 'Scroll down',
     screenAlt: 'The website open in the browser', opening: 'Opening…',
     player: 'Video player', playMine: 'Play in my own browser',
-    noSound: 'Sound can’t play on the live screen for this site.', soundMine: 'Play with sound in my browser'
+    noSound: 'Sound can’t play on the live screen for this site.', soundMine: 'Play with sound in my browser',
+    explain: 'Explain this page', explainSay: 'Explain this page to me in simple words',
+    readAloud: 'Read aloud', readSay: 'Read this page out loud'
   },
   hi: {
     address: 'वेबसाइट का पता या खोज', addressHint: 'वेबसाइट लिखिए, या जो खोजना है वह लिखिए',
@@ -40,7 +43,9 @@ const T = {
     up: 'ऊपर जाएँ', down: 'नीचे जाएँ',
     screenAlt: 'ब्राउज़र में खुली वेबसाइट', opening: 'खुल रहा है…',
     player: 'वीडियो प्लेयर', playMine: 'अपने ब्राउज़र में चलाएँ',
-    noSound: 'इस साइट की आवाज़ लाइव स्क्रीन पर नहीं आ सकती।', soundMine: 'अपने ब्राउज़र में आवाज़ के साथ चलाएँ'
+    noSound: 'इस साइट की आवाज़ लाइव स्क्रीन पर नहीं आ सकती।', soundMine: 'अपने ब्राउज़र में आवाज़ के साथ चलाएँ',
+    explain: 'यह पेज समझाएँ', explainSay: 'यह पेज मुझे आसान शब्दों में समझाइए',
+    readAloud: 'पढ़कर सुनाएँ', readSay: 'यह पेज पढ़कर सुनाइए'
   }
 }
 
@@ -79,7 +84,7 @@ const SPECIAL_KEYS = new Set(['Backspace', 'Enter', 'Tab', 'Escape', 'Delete', '
  * A real browser the user can use themselves, and watch the AI use.
  * The page runs in the backend; this shows live frames and sends clicks, keys and scrolls.
  */
-export default function LiveScreen({ busy, step, pending, onApprove, onReject, refreshKey }) {
+export default function LiveScreen({ busy, step, pending, onApprove, onReject, onAsk, refreshKey }) {
   const { lang, pick } = useLang()
   const t = T[lang]
   const [src, setSrc] = useState(null)
@@ -222,7 +227,8 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
   const secure = state.url.startsWith('https://')
   const iconBtn = 'w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink hover:bg-white disabled:opacity-35 disabled:hover:bg-transparent'
   const keyBtn = 'min-h-[44px] min-w-[44px] px-3 rounded-field bg-white border border-paper-line text-ink hover:border-ink/40 inline-flex items-center justify-center'
-  const floatBtn = 'w-10 h-10 rounded-full bg-white/95 border border-paper-line shadow-card flex items-center justify-center text-ink hover:border-ink/40'
+  const pillBtn = 'min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-white/95 border border-paper-line shadow-card px-3.5 text-sm font-semibold text-ink hover:border-ink/40'
+  const floatBtn ='w-10 h-10 rounded-full bg-white/95 border border-paper-line shadow-card flex items-center justify-center text-ink hover:border-ink/40'
 
   return (
     <div className="w-full h-full flex flex-col bg-white rounded-card overflow-hidden border border-paper-line shadow-card">
@@ -357,6 +363,16 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
                 <ChevronDown className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
+            {onAsk && (
+              <div className="absolute top-3 right-3 flex flex-col sm:flex-row items-end gap-2">
+                <button onClick={() => onAsk(t.explainSay)} className={pillBtn}>
+                  <Lightbulb className="w-4 h-4 text-marigold-deep" aria-hidden="true" /> {t.explain}
+                </button>
+                <button onClick={() => onAsk(t.readSay)} className={pillBtn}>
+                  <Volume2 className="w-4 h-4 text-leaf-deep" aria-hidden="true" /> {t.readAloud}
+                </button>
+              </div>
+            )}
             <div className="absolute bottom-2 right-3 hidden md:flex text-sm text-ink bg-white/90 border border-paper-line px-3 py-1 rounded-full items-center gap-1.5">
               <MousePointerClick className="w-4 h-4" aria-hidden="true" /> {t.clickHint}
             </div>

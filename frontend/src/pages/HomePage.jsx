@@ -97,7 +97,7 @@ export default function HomePage() {
         <div className="page section">
           <h2 id="tasks" className="h-section">{pick({ en: 'What do you need today?', hi: 'आज क्या काम है?' })}</h2>
           <p className="lede mt-3">{pick({ en: 'Tap one to begin. You can also just say it.', hi: 'किसी एक को दबाइए। या बस बोलकर बताइए।' })}</p>
-          <ul className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <ul className="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {TASKS.map((t) => <li key={t.title.en}><TaskTile task={t} /></li>)}
           </ul>
         </div>

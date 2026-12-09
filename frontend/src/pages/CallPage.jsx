@@ -3,9 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import { v4 as uuidv4 } from 'uuid'
 import {
   Mic, Video, VideoOff, Volume2, VolumeX, PhoneOff, Send, Monitor, FolderKanban,
-  Loader2, CheckCircle2, AlertTriangle, Ear, MessagesSquare
+  Loader2, CheckCircle2, AlertTriangle, Ear, MessagesSquare, ScanLine
 } from 'lucide-react'
 import DotOrb from '../components/DotOrb'
+import ScanDocument from '../components/ScanDocument'
 import TaskTile from '../components/TaskTile'
 import { TASKS } from '../lib/tasks'
 import LiveScreen from '../components/LiveScreen'
@@ -31,7 +32,9 @@ const T = {
     doing: 'What the AI Assistant is doing', doingEmpty: 'Each step the AI Assistant takes will appear here, and you will hear it out loud.',
     you: 'You', send: 'Send', endConfirm: 'End the call? The conversation on screen will be cleared.', pickOne: 'Pick one, or say it', orSay: 'Or tap the job you need:',
     tapToSpeak: 'Tap to speak', tapToStop: 'Tap when done', interrupt: 'Tap to interrupt',
-    showLog: 'Show conversation', hideLog: 'Hide conversation'
+    showLog: 'Show conversation', hideLog: 'Hide conversation',
+    scan: 'Scan a card or bill to fill forms', scanShort: 'Scan card',
+    usedScan: (d) => `Use the details from my ${d}`
   },
   hi: {
     greeting: 'नमस्ते! मैं आपका AI सहायक हूँ। बोलकर या लिखकर बताइए क्या करना है, मैं कर दूँगा।',
@@ -49,7 +52,9 @@ const T = {
     doing: 'AI सहायक क्या कर रहा है', doingEmpty: 'AI सहायक का हर क़दम यहाँ दिखेगा, और वह उसे बोलकर भी बताएगा।',
     you: 'आप', send: 'भेजें', endConfirm: 'कॉल ख़त्म करें? स्क्रीन पर की बातचीत मिट जाएगी।', pickOne: 'एक चुनिए, या बोलकर बताइए', orSay: 'या अपना काम चुनिए:',
     tapToSpeak: 'बोलने के लिए दबाएँ', tapToStop: 'बोल चुके तो दबाएँ', interrupt: 'बीच में बोलें',
-    showLog: 'पूरी बातचीत देखें', hideLog: 'बातचीत छिपाएँ'
+    showLog: 'पूरी बातचीत देखें', hideLog: 'बातचीत छिपाएँ',
+    scan: 'फ़ॉर्म भरने के लिए कार्ड या बिल स्कैन करें', scanShort: 'कार्ड स्कैन',
+    usedScan: (d) => `मेरे ${d} की जानकारी इस्तेमाल करो`
   }
 }
 
@@ -95,6 +100,8 @@ export default function CallPage() {
   const talkRef = useRef(lang)
   const t = T[lang]
   const queuedSay = useRef(params.get('say'))
+  const readingRef = useRef(false)
+  const [scanOpen, setScanOpen] = useState(false)
 
   // ---------- socket
   useEffect(() => {
@@ -140,13 +147,21 @@ export default function CallPage() {
         const text = data.say || data.tool.replace(/_/g, ' ')
         setCurrentStep(text)
         setSteps(s => [...s.slice(-30), { id: uuidv4(), text, done: false }])
-        if (data.tool?.startsWith('browser') || data.tool === 'open_website' || data.tool === 'web_search' || data.tool === 'play_on_youtube') setTab('screen')
+        if (data.tool?.startsWith('browser') || ['open_website', 'web_search', 'play_on_youtube', 'explain_page'].includes(data.tool) ||
+          (data.tool === 'read_aloud' && /^(page|screen)?$/i.test(data.args?.source || ''))) setTab('screen')
+        if (data.tool === 'scan_document') setScanOpen(true)
         if (data.tool === 'control_media') media.run(data.args?.action, data.args?.value)
         else if (data.say) speaker.say(data.say, langRef.current)
         break
       }
       case 'step_done':
         setSteps(s => s.map((x, i) => (i === s.length - 1 ? { ...x, done: true, error: data.result?.error } : x)))
+        // Read the page or document out loud, word for word, in its own language.
+        if (data.tool === 'read_aloud' && data.result?.read_aloud_text) {
+          const text = data.result.read_aloud_text
+          readingRef.current = true
+          speaker.say(text, detectLang(text, 'en') === 'hi' ? 'hi' : 'en')
+        }
         setPanelRefresh(n => n + 1)
         break
       case 'ai_response':
@@ -159,7 +174,9 @@ export default function CallPage() {
         }
         addMsg('ai', data.response)
         setCaption(data.response)
-        speaker.say(data.response, data.lang || talkRef.current)
+        // While reading something aloud, don't talk over it with "Reading it now".
+        if (!readingRef.current) speaker.say(data.response, data.lang || talkRef.current)
+        readingRef.current = false
         setChoices(data.choices?.length ? data.choices : null)
         if (data.needs_permission) setPending(data.needs_permission)
         else syncPending()
@@ -176,7 +193,8 @@ export default function CallPage() {
   }
 
   // ---------- talking to the AI
-  const send = useCallback((text, heardLang) => {
+  // `shown` is what the conversation log shows, when the text sent to the assistant is long or technical.
+  const send = useCallback((text, heardLang, shown) => {
     const clean = (text || '').trim()
     const ws = socketRef.current
     if (!clean || busy) return
@@ -187,7 +205,7 @@ export default function CallPage() {
     const l = heardLang || detectLang(clean, talkRef.current)
     talkRef.current = l
     if (l === 'hi' && langRef.current !== 'hi') { autoSwitch.current = true; setLang('hi') }
-    addMsg('user', clean)
+    addMsg('user', shown || clean)
     setChoices(null)
     setBusy(true)
     setCaption('')
@@ -220,6 +238,13 @@ export default function CallPage() {
     }
     send(text, heardLang)
   }, [pending, confirm, send])
+
+  // The user checked the details read from their card or bill: hand them to the assistant to fill the form.
+  const applyScan = useCallback(({ docName, docNameShown, fields }) => {
+    const lines = Object.entries(fields).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join('; ')
+    send(`(System: the user scanned their ${docName} and checked these details: ${lines}. Follow rule 9.)`,
+      talkRef.current, T[langRef.current].usedScan(docNameShown))
+  }, [send])
 
   // Turn the song down while the user is talking or the assistant is speaking.
   useEffect(() => { media.duck(listening || speaking) }, [listening, speaking])
@@ -443,6 +468,12 @@ export default function CallPage() {
               placeholder={listening ? t.listening + '…' : t.placeholder}
               autoComplete="off" enterKeyHint="send"
               className="flex-1 min-w-0 bg-transparent px-2 py-2 text-lg text-ink placeholder:text-ink-faint focus:outline-none" />
+            <button type="button" onClick={() => { if (!inCall) startCall(); setScanOpen(true) }} disabled={busy}
+              aria-label={t.scan} title={t.scan}
+              className="h-12 shrink-0 rounded-full bg-marigold-tint text-marigold-deep px-3 inline-flex items-center gap-1.5 font-semibold hover:bg-marigold/25 disabled:opacity-30 disabled:cursor-not-allowed transition-colors duration-200">
+              <ScanLine className="w-5 h-5" aria-hidden="true" />
+              <span className="hidden 2xl:inline">{t.scanShort}</span>
+            </button>
             <button type="submit" disabled={!typed.trim() || busy} aria-label={t.send}
               className="w-12 h-12 shrink-0 rounded-full bg-ink text-white flex items-center justify-center hover:bg-ink-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors duration-200">
               <Send className="w-5 h-5" aria-hidden="true" />
@@ -486,7 +517,8 @@ export default function CallPage() {
           <div className="h-[62vh] lg:h-auto lg:flex-[4] min-h-0">
             {tab === 'screen' ? (
               <LiveScreen busy={busy} step={currentStep} pending={pending} refreshKey={panelRefresh}
-                onApprove={() => confirm(true)} onReject={() => confirm(false)} />
+                onApprove={() => confirm(true)} onReject={() => confirm(false)}
+                onAsk={(x) => { if (!inCall) startCall(); send(x) }} />
             ) : (
               <WorkPanel refreshKey={panelRefresh} onAsk={(x) => { if (!inCall) startCall(); send(x) }}
                 onUploaded={(name) => { if (!inCall) startCall(); send(`I uploaded ${name}. Summarise it and tell me the key points.`) }} />
@@ -520,6 +552,8 @@ export default function CallPage() {
           </div>
         </section>
       </div>
+
+      <ScanDocument open={scanOpen} onClose={() => setScanOpen(false)} onUse={applyScan} />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { Siren, Contact, FileText, Receipt, Search, Music } from 'lucide-react'
+import { Siren, Contact, FileText, Receipt, Search, Music, ShieldAlert, BookOpen } from 'lucide-react'
 
 /**
  * The everyday jobs people come for. Shown as big picture-buttons on the home page and the call page.
@@ -35,6 +35,18 @@ export const TASKS = [
     title: { en: 'Find information', hi: 'जानकारी खोजें' },
     hint: { en: 'Schemes, trains, prices', hi: 'योजनाएँ, ट्रेन, दाम' },
     say: { en: 'I want to find some information', hi: 'मुझे कुछ जानकारी चाहिए' }
+  },
+  {
+    icon: ShieldAlert, tone: 'alert',
+    title: { en: 'Check for fraud', hi: 'धोखा तो नहीं?' },
+    hint: { en: 'SMS, WhatsApp, call, link', hi: 'SMS, व्हाट्सऐप, कॉल, लिंक' },
+    say: { en: 'I got a message. Check if it is a fraud', hi: 'मुझे एक मैसेज आया है, देखो कहीं धोखा तो नहीं' }
+  },
+  {
+    icon: BookOpen, tone: 'leaf',
+    title: { en: 'Read for me', hi: 'पढ़कर सुनाएँ' },
+    hint: { en: 'Pages, letters, documents', hi: 'पेज, चिट्ठी, दस्तावेज़' },
+    say: { en: 'Read something out loud for me', hi: 'मुझे कुछ पढ़कर सुनाओ' }
   },
   {
     icon: Music, tone: 'plum',
