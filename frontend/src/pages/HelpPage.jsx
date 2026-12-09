@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, XCircle, Loader2, Mic, Plus } from 'lucide-react'
+import {
+  CheckCircle2, XCircle, Loader2, Mic, Plus, Phone, Siren, HeartPulse, ShieldAlert, UserRound, Baby,
+  ShoppingBag, TrainFront, Landmark, Fingerprint, Zap
+} from 'lucide-react'
 import { useLang } from '../lib/lang'
 import { canListen } from '../lib/voice'
 import Footer from '../components/Footer'
@@ -17,6 +20,20 @@ function useChecks() {
   return { server, groq, mic: canListen ? 'ok' : 'fail' }
 }
 
+// National helplines (free to call from any phone in India).
+const HELPLINES = [
+  { n: '112', icon: Siren, tone: 'bg-alert-tint text-alert', en: 'Emergency: police, fire, ambulance', hi: 'आपातकाल: पुलिस, फ़ायर, एम्बुलेंस' },
+  { n: '108', icon: HeartPulse, tone: 'bg-alert-tint text-alert', en: 'Ambulance', hi: 'एम्बुलेंस' },
+  { n: '1930', icon: ShieldAlert, tone: 'bg-sky-tint text-sky', en: 'Online fraud and cyber crime', hi: 'ऑनलाइन धोखाधड़ी और साइबर अपराध' },
+  { n: '181', icon: UserRound, tone: 'bg-marigold-tint text-marigold-deep', en: 'Women helpline', hi: 'महिला हेल्पलाइन' },
+  { n: '1098', icon: Baby, tone: 'bg-marigold-tint text-marigold-deep', en: 'Child helpline', hi: 'बाल हेल्पलाइन' },
+  { n: '1915', icon: ShoppingBag, tone: 'bg-leaf-tint text-leaf-deep', en: 'Consumer complaints', hi: 'उपभोक्ता शिकायत' },
+  { n: '139', icon: TrainFront, tone: 'bg-sky-tint text-sky', en: 'Railway help', hi: 'रेलवे सहायता' },
+  { n: '14448', icon: Landmark, tone: 'bg-leaf-tint text-leaf-deep', en: 'Bank complaints (RBI)', hi: 'बैंक की शिकायत (RBI)' },
+  { n: '1947', icon: Fingerprint, tone: 'bg-paper-deep text-ink', en: 'Aadhaar help', hi: 'आधार सहायता' },
+  { n: '1912', icon: Zap, tone: 'bg-marigold-tint text-marigold-deep', en: 'Electricity complaints', hi: 'बिजली की शिकायत' }
+]
+
 const FAQ = [
   {
     q: { en: 'The AI Assistant says “not connected”. What do I do?', hi: 'AI सहायक “कनेक्ट नहीं है” बोल रहा है, क्या करूँ?' },
@@ -30,6 +47,20 @@ const FAQ = [
     a: {
       en: 'Use Chrome or Edge. When the browser asks for the microphone, press Allow. If you pressed Block by mistake, click the lock icon next to the address and allow the microphone. You can always type instead.',
       hi: 'Chrome या Edge इस्तेमाल कीजिए। ब्राउज़र माइक्रोफ़ोन माँगे तो Allow दबाइए। ग़लती से Block दबा दिया हो, तो पते के पास ताले के निशान पर क्लिक करके माइक्रोफ़ोन चालू कीजिए। आप लिखकर भी बात कर सकते हैं।'
+    }
+  },
+  {
+    q: { en: 'Can I talk in Hindi, English or Hinglish?', hi: 'क्या मैं हिंदी, अंग्रेज़ी या हिंग्लिश में बात कर सकता हूँ?' },
+    a: {
+      en: 'Yes. Speak or type the way you normally do, for example “mujhe bijli ka bill bharna hai”. It notices your language by itself and answers the same way. The English | हिंदी switch at the top only changes the words on the screen.',
+      hi: 'हाँ। जैसे आप आम तौर पर बोलते हैं, वैसे ही बोलिए या लिखिए, जैसे “mujhe bijli ka bill bharna hai”। वह आपकी भाषा ख़ुद पहचानकर उसी में जवाब देता है। ऊपर का English | हिंदी बटन सिर्फ़ स्क्रीन के शब्द बदलता है।'
+    }
+  },
+  {
+    q: { en: 'Can I see the website in my own browser too?', hi: 'क्या मैं वेबसाइट अपने ब्राउज़र में भी देख सकता हूँ?' },
+    a: {
+      en: 'Yes. On the live screen, turn on the “My browser” switch. Every website the AI Assistant opens will also open in your own browser. You can also use the live screen like a normal browser: search, go back, click and type.',
+      hi: 'हाँ। लाइव स्क्रीन पर “मेरा ब्राउज़र” बटन चालू कीजिए। AI सहायक जो भी वेबसाइट खोलेगा, वह आपके अपने ब्राउज़र में भी खुलेगी। लाइव स्क्रीन को आम ब्राउज़र की तरह भी चला सकते हैं: खोजिए, पीछे जाइए, क्लिक कीजिए और लिखिए।'
     }
   },
   {
@@ -136,6 +167,36 @@ export default function HelpPage() {
           </div>
         </section>
       </div>
+
+      <section aria-labelledby="helplines" className="bg-white border-t border-paper-line">
+        <div className="page section">
+          <h2 id="helplines" className="h-section">{pick({ en: 'Helpline numbers', hi: 'हेल्पलाइन नंबर' })}</h2>
+          <p className="lede mt-3">
+            {pick({
+              en: 'Free to call from any phone. In an emergency, call 112 first. On a phone, tap a number to call.',
+              hi: 'किसी भी फ़ोन से मुफ़्त कॉल। आपातकाल में सबसे पहले 112 पर कॉल कीजिए। फ़ोन पर नंबर दबाकर सीधे कॉल करें।'
+            })}
+          </p>
+          <ul className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {HELPLINES.map(({ icon: Icon, ...h }) => (
+              <li key={h.n}>
+                <a href={`tel:${h.n}`} className="group h-full min-h-[88px] flex lg:flex-col items-center lg:items-start gap-4 lg:gap-3 rounded-card border border-paper-line bg-paper/40 hover:bg-white hover:border-ink/30 hover:shadow-card p-4 lg:p-5 transition-colors">
+                  <span className={`w-11 h-11 shrink-0 rounded-full flex items-center justify-center ${h.tone}`}>
+                    <Icon className="w-5 h-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2 font-display text-3xl text-ink tabular-nums" style={{ fontWeight: 680 }}>
+                      {h.n}
+                      <Phone className="w-4 h-4 text-ink-faint group-hover:text-leaf" aria-hidden="true" />
+                    </span>
+                    <span className="block text-ink-soft leading-snug">{pick(h)}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
 
       <Footer />
     </div>

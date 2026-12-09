@@ -232,27 +232,52 @@ def tool_draft_email(to: str, subject: str, body: str) -> Dict[str, Any]:
     return {"draft_opened_in_mail_app": True, "copy_saved": copy.name, "note": "Not sent. The user reviews and sends it."}
 
 
+def open_in_user_browser(url: str, background: bool = False) -> None:
+    """Open a link in the user's own browser. background=True opens it minimised, behind the app,
+    so the live screen stays in front (Windows may still bring an already-open browser forward)."""
+    if urlparse(url).scheme not in ("http", "https"):
+        return
+    try:
+        if background and sys.platform == "win32":
+            # Ask Windows to open the link minimised and without taking focus (7 = SW_SHOWMINNOACTIVE).
+            import ctypes
+            if ctypes.windll.shell32.ShellExecuteW(None, "open", url, None, None, 7) <= 32:
+                webbrowser.open(url, new=2, autoraise=False)
+        else:
+            webbrowser.open(url, new=2, autoraise=not background)
+    except Exception as e:
+        logger.warning(f"Could not open the user's browser: {e}")
+
+
 def tool_open_website(url: str) -> Dict[str, Any]:
-    """Opens the site on the live screen (the AI's own browser) and returns its form/links."""
+    """Opens the site on the live screen first, then (if the user's "My browser" switch is on)
+    also in the user's own browser, in the background."""
     from .browser_agent import browser
     if not re.match(r"^https?://", url, re.I):
         url = "https://" + url
-    if browser.mirror and urlparse(url).scheme in ("http", "https"):
-        # The user asked to see the same page in their own browser as well.
-        try:
-            webbrowser.open(url)
-        except Exception as e:
-            logger.warning(f"Could not open the user's browser: {e}")
+    if any(c in url for c in '"<> '):
+        return {"error": "That is not a valid website address."}
     try:
         browser.open(url)
     except Exception as e:
         msg = str(e).splitlines()[0][:160]
         if browser.mirror:
+            # The live screen could not show it, so the user's own browser is where they'll use it: bring it forward.
+            open_in_user_browser(url, background=False)
             return {"error": f"This site could not be opened on the live screen ({msg}), but it is already open "
                              "in the user's own browser. Tell the user to use it there. Do NOT try other sites."}
         return {"error": f"This site could not be opened on the live screen ({msg}). Many big sites block it. "
                          "Do NOT try other sites one by one: use web_search for information, or "
                          "open_in_my_browser to show this site in the user's own browser."}
+    from .browser_agent import is_youtube_video
+    if browser.mirror and not is_youtube_video(url):
+        # Live screen first, then the same page in the user's own browser, behind the app.
+        # (Not for videos: the app already plays those with sound, and two copies would play at once.)
+        try:
+            final = browser.run(lambda: browser.page.url) or url
+        except Exception:
+            final = url
+        open_in_user_browser(final, background=True)
     return browser.read()
 
 
@@ -278,12 +303,25 @@ def tool_web_search(query: str) -> Dict[str, Any]:
 
 
 def tool_play_on_youtube(query: str) -> Dict[str, Any]:
-    """Find the video on the live screen, then play it in the user's own browser so they hear it."""
+    """Find the video and play it on the live screen, where the app's own player plays it with sound."""
     from .browser_agent import browser
     video = browser.first_youtube_video(query)
-    url = video or f"https://www.youtube.com/results?search_query={quote(query)}"
-    webbrowser.open(url)
-    return {"playing_in_user_browser": url} if video else {"opened_search_in_user_browser": url}
+    if not video:
+        return {"error": "No video was found for that. Try different words.",
+                "showing": "YouTube search results on the live screen"}
+    browser.open(video)
+    return {"playing_on_live_screen_with_sound": video}
+
+
+MEDIA_ACTIONS = ["play", "pause", "volume_up", "volume_down", "set_volume", "mute", "unmute",
+                 "forward", "back", "restart", "faster", "slower", "normal_speed", "fullscreen", "stop"]
+
+
+def tool_control_media(action: str, value: Optional[float] = None) -> Dict[str, Any]:
+    """The player lives in the user's screen; the app carries out the command when it sees this step."""
+    if action not in MEDIA_ACTIONS:
+        return {"error": f"Unknown action. Use one of: {', '.join(MEDIA_ACTIONS)}"}
+    return {"done": action, **({"value": value} if value is not None else {})}
 
 
 def tool_browser_read_page() -> Dict[str, Any]:
@@ -365,7 +403,7 @@ def tool_open_in_my_browser(url: str) -> Dict[str, Any]:
         url = "https://" + url
     if urlparse(url).scheme not in ("http", "https"):
         return {"error": "Only http/https links can be opened"}
-    webbrowser.open(url)
+    open_in_user_browser(url)
     return {"opened_in_user_browser": url}
 
 
@@ -427,6 +465,7 @@ TOOL_FUNCS = {
     "open_website": tool_open_website,
     "web_search": tool_web_search,
     "play_on_youtube": tool_play_on_youtube,
+    "control_media": tool_control_media,
     "browser_read_page": tool_browser_read_page,
     "browser_fill": tool_browser_fill,
     "browser_fill_form": tool_browser_fill_form,
@@ -484,8 +523,12 @@ TOOLS = [
         {"element_id": {"type": "integer"}}, ["element_id"]),
     _fn("browser_scroll", "Scroll the live screen.", {"direction": {"type": "string", "enum": ["down", "up"]}}),
     _fn("browser_back", "Go back to the previous page on the live screen."),
-    _fn("play_on_youtube", "Play a song or video. Finds it on YouTube and plays it in the user's browser with sound. If no song is named, choose a popular one yourself.",
+    _fn("play_on_youtube", "Play a song or video. Finds it on YouTube and plays it on the live screen with sound. If no song is named, choose a popular one yourself.",
         {"query": {**S, "description": "What to search, e.g. 'Arijit Singh Tum Hi Ho'"}}, ["query"]),
+    _fn("control_media", "Control the song or video playing on the live screen: volume, pause, play, skip, speed, full screen, stop.",
+        {"action": {"type": "string", "enum": MEDIA_ACTIONS},
+         "value": {"type": "number", "description": "Only for set_volume (0-100) or seconds for forward/back."}},
+        ["action"]),
     _fn("web_search", "Search the web on the live screen and get the results.", {"query": S}, ["query"]),
     _fn("open_in_my_browser", "Open a link in the user's OWN browser (only for sites needing their login, like Gmail or bank sites).", {"url": S}, ["url"]),
     _fn("open_app", "Open a desktop app: " + ", ".join(sorted(APPS)) + ", or 'work folder'.", {"name": S}, ["name"]),
@@ -525,6 +568,7 @@ manage the to-do list and notes.
 How to work:
 1. ACT FIRST. Every command gets a tool call in this turn. Do not ask "which one?" or "what would you like?"
    when a sensible choice exists - make it yourself. "Play an Arijit Singh song" -> play_on_youtube a popular one.
+   "Louder", "awaaz kam karo", "pause", "aage badhao" while something plays -> control_media.
    "Open Notepad" -> open it and stop. "Remind me ..." -> add_task.
    Questions and "search/find/check X" (trains, prices, news, how-to) -> web_search, not open_website.
    Use open_website only for a site the user names or a form to fill.

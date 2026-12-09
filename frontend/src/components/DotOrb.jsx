@@ -9,7 +9,8 @@ import { speaker, mic } from '../lib/voice'
  *
  * mood: 'neutral' | 'listening' | 'thinking' | 'speaking'
  * demo: animate as if speaking (for pictures of the product, no audio needed)
- * centerY: where the sphere sits, 0 (top) .. 1 (bottom), so captions and buttons can sit below it
+ * size: sphere size (1 = normal)
+ * centerY / centerX: where the sphere sits in its box (0..1), so text and buttons can sit beside or below it
  * dots: detail level (number of floating particles scales with it)
  */
 const PALETTE = {
@@ -19,7 +20,7 @@ const PALETTE = {
   speaking: [[38, 200, 140], [70, 210, 200], [150, 230, 110]]
 }
 
-export default function DotOrb({ mood = 'neutral', demo = false, dots = 900, className = '', label, paused = false, centerY = 0.5 }) {
+export default function DotOrb({ mood = 'neutral', demo = false, dots = 900, className = '', label, paused = false, centerY = 0.5, centerX = 0.5, size = 1 }) {
   const canvasRef = useRef(null)
   const pausedRef = useRef(paused)
   pausedRef.current = paused
@@ -27,6 +28,10 @@ export default function DotOrb({ mood = 'neutral', demo = false, dots = 900, cla
   moodRef.current = demo ? 'speaking' : mood
   const cyRef = useRef(centerY)
   cyRef.current = centerY
+  const cxRef = useRef(centerX)
+  cxRef.current = centerX
+  const sizeRef = useRef(size)
+  sizeRef.current = size
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -106,9 +111,9 @@ export default function DotOrb({ mood = 'neutral', demo = false, dots = 900, cla
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
-      const cx = w / 2
+      const cx = w * cxRef.current
       const cy = h * cyRef.current
-      const R = Math.min(w * 0.3, h * 0.31) * (1 + 0.02 * Math.sin(s.t * 1.4) + s.level * 0.08)
+      const R = Math.min(w * 0.3, h * 0.31) * sizeRef.current * (1 + 0.02 * Math.sin(s.t * 1.4) + s.level * 0.08)
       const floorY = cy + R * 1.08
 
       // 1. Room light: two slow beams of coloured light behind the sphere, filling the box.

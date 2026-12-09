@@ -5,6 +5,7 @@ import {
   AppWindow, FileWarning, Landmark, Fingerprint, Receipt, ShieldAlert, Smartphone, ShoppingBag, Youtube
 } from 'lucide-react'
 import { useLang } from '../lib/lang'
+import MediaPlayer from './MediaPlayer'
 
 const T = {
   en: {
@@ -20,7 +21,9 @@ const T = {
     change: 'Make changes', approve: 'Yes, submit it',
     typeLabel: 'Type into the field you clicked', typeBtn: 'Type', close: 'Close typing bar',
     up: 'Scroll up', down: 'Scroll down',
-    screenAlt: 'The website open in the browser', opening: 'Opening…'
+    screenAlt: 'The website open in the browser', opening: 'Opening…',
+    player: 'Video player', playMine: 'Play in my own browser',
+    noSound: 'Sound can’t play on the live screen for this site.', soundMine: 'Play with sound in my browser'
   },
   hi: {
     address: 'वेबसाइट का पता या खोज', addressHint: 'वेबसाइट लिखिए, या जो खोजना है वह लिखिए',
@@ -35,7 +38,9 @@ const T = {
     change: 'बदलाव करें', approve: 'हाँ, भेज दो',
     typeLabel: 'जिस खाने पर क्लिक किया, उसमें लिखें', typeBtn: 'लिखें', close: 'लिखने की पट्टी बंद करें',
     up: 'ऊपर जाएँ', down: 'नीचे जाएँ',
-    screenAlt: 'ब्राउज़र में खुली वेबसाइट', opening: 'खुल रहा है…'
+    screenAlt: 'ब्राउज़र में खुली वेबसाइट', opening: 'खुल रहा है…',
+    player: 'वीडियो प्लेयर', playMine: 'अपने ब्राउज़र में चलाएँ',
+    noSound: 'इस साइट की आवाज़ लाइव स्क्रीन पर नहीं आ सकती।', soundMine: 'अपने ब्राउज़र में आवाज़ के साथ चलाएँ'
   }
 }
 
@@ -49,6 +54,24 @@ const SITES = [
   { url: 'https://consumerhelpline.gov.in', icon: ShoppingBag, tone: 'bg-marigold-tint text-marigold-deep', en: 'Consumer help', hi: 'उपभोक्ता सहायता' },
   { url: 'https://www.youtube.com', icon: Youtube, tone: 'bg-paper-deep text-ink', en: 'YouTube', hi: 'यूट्यूब' }
 ]
+
+// A YouTube video on the live screen: the app plays it in its own player so it has sound.
+function youTubeId (url) {
+  try {
+    const u = new URL(url)
+    const host = u.hostname.replace(/^(www|m)\./, '')
+    if (host === 'youtu.be') return u.pathname.slice(1, 12) || null
+    if (host === 'youtube.com' || host === 'music.youtube.com') {
+      if (u.pathname === '/watch') return u.searchParams.get('v')
+      const m = u.pathname.match(/^\/(shorts|embed|live)\/([\w-]{6,})/)
+      if (m) return m[2]
+    }
+  } catch {}
+  return null
+}
+
+// Music sites whose sound cannot come through the live screen's pictures.
+const AUDIO_SITES = /(^|\.)(jiosaavn\.com|gaana\.com|spotify\.com|wynk\.in|soundcloud\.com|hungama\.com|audiomack\.com|amazon\.\w+\/music)/i
 
 const SPECIAL_KEYS = new Set(['Backspace', 'Enter', 'Tab', 'Escape', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])
 
@@ -193,6 +216,9 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
   }
 
   const showPage = state.open && src && !home
+  const videoId = showPage ? youTubeId(state.url) : null
+  let audioSite = false
+  try { audioSite = showPage && AUDIO_SITES.test(new URL(state.url).hostname + new URL(state.url).pathname) } catch {}
   const secure = state.url.startsWith('https://')
   const iconBtn = 'w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink hover:bg-white disabled:opacity-35 disabled:hover:bg-transparent'
   const keyBtn = 'min-h-[44px] min-w-[44px] px-3 rounded-field bg-white border border-paper-line text-ink hover:border-ink/40 inline-flex items-center justify-center'
@@ -260,7 +286,9 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
           e.preventDefault(); flushKeys(); act(`/api/browser/type?text=${encodeURIComponent(text)}`)
         }}
         className="relative flex-1 min-h-0 bg-paper flex items-center justify-center overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/30">
-        {showPage ? (
+        {videoId ? (
+          <MediaPlayer videoId={videoId} onClose={() => setHome(true)} />
+        ) : showPage ? (
           <img ref={imgRef} src={src} alt={t.screenAlt} onClick={clickOnPage} draggable={false} width="1280" height="800"
             className={`w-auto h-auto max-w-full max-h-full object-contain ${busy ? 'cursor-wait' : 'cursor-pointer'}`} />
         ) : (
@@ -301,6 +329,13 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
           </div>
         )}
 
+        {audioSite && !busy && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 max-w-[92%] bg-white border border-marigold rounded-full shadow-lift pl-4 pr-1.5 py-1.5 flex items-center gap-3">
+            <span className="text-sm text-ink truncate">{t.noSound}</span>
+            <a href={state.url} target="_blank" rel="noopener noreferrer" className="btn-call !min-h-[36px] !px-3 !text-sm shrink-0">{t.soundMine}</a>
+          </div>
+        )}
+
         {loading && !busy && (
           <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-ink text-white px-4 py-2 rounded-full text-sm shadow-lift" aria-live="polite">{t.opening}</div>
         )}
@@ -312,7 +347,7 @@ export default function LiveScreen({ busy, step, pending, onApprove, onReject, r
           </div>
         )}
 
-        {showPage && !busy && !pending && (
+        {showPage && !videoId && !busy && !pending && (
           <>
             <div className="absolute bottom-2 left-3 flex flex-col gap-1.5">
               <button onClick={() => act('/api/browser/scroll?dy=-600')} className={floatBtn} aria-label={t.up} title={t.up}>

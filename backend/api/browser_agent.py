@@ -122,6 +122,13 @@ def normalize_date(value: str) -> str:
     return value
 
 
+def is_youtube_video(url: str) -> bool:
+    """A YouTube page the app can play with sound in its own player."""
+    u = urlparse(url or "")
+    host = u.netloc.lower().replace("www.", "").replace("m.", "", 1)
+    return (host in ("youtube.com", "music.youtube.com") and (u.path == "/watch" or u.path.startswith("/shorts/")))         or host == "youtu.be"
+
+
 class BrowserController:
     def __init__(self):
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="browser")
@@ -180,6 +187,9 @@ class BrowserController:
         self.pending = None
         self.page.goto(url, wait_until="domcontentloaded", timeout=30000)
         self._settle()
+        if is_youtube_video(self.page.url):
+            self.page.wait_for_timeout(1200)
+            self._quiet_media()
         self._shot()
         return {"opened": self.page.url, "title": self.page.title()}
 
@@ -284,6 +294,14 @@ class BrowserController:
         self.page.wait_for_timeout(200)
         self._shot()
         return {"highlighted": element_id}
+
+    def _quiet_media(self):
+        """The live screen shows pictures only, so a video playing here would be silent and waste power.
+        The app plays YouTube itself (with sound) on top of the live screen, so pause it here."""
+        try:
+            self.page.evaluate("() => document.querySelectorAll('video,audio').forEach(m => { m.muted = true; m.pause() })")
+        except Exception:
+            pass
 
     def _first_youtube_video(self, query: str) -> Optional[str]:
         """Search YouTube on the live screen and return the first real video's link."""

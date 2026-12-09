@@ -12,10 +12,11 @@ import LiveScreen from '../components/LiveScreen'
 import WorkPanel from '../components/WorkPanel'
 import { speaker, listen, mic, canListen, yesOrNo, detectLang } from '../lib/voice'
 import { useLang } from '../lib/lang'
+import { media, parseMediaCommand, mediaSaid } from '../lib/media'
 
 const T = {
   en: {
-    greeting: "Hello! I'm your AI Assistant. Talk to me in Hindi, English or Hinglish. Say or type what you want done, and I'll do it.",
+    greeting: "Hello! I'm your AI Assistant. Say or type what you want done, and I'll do it.",
     sorry: 'Sorry, something went wrong. Could you say that again?',
     listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', ready: 'Your turn', waiting: 'Ready',
     start: 'Start talking', placeholder: 'Type a command…',
@@ -33,7 +34,7 @@ const T = {
     showLog: 'Show conversation', hideLog: 'Hide conversation'
   },
   hi: {
-    greeting: 'नमस्ते! मैं आपका AI सहायक हूँ। हिंदी, अंग्रेज़ी या दोनों मिलाकर, जैसे चाहें बात कीजिए। बोलकर या लिखकर बताइए क्या करना है, मैं कर दूँगा।',
+    greeting: 'नमस्ते! मैं आपका AI सहायक हूँ। बोलकर या लिखकर बताइए क्या करना है, मैं कर दूँगा।',
     sorry: 'माफ़ कीजिए, कुछ गड़बड़ हो गई। क्या आप फिर से बता सकते हैं?',
     listening: 'सुन रहा हूँ', thinking: 'काम हो रहा है', speaking: 'बोल रहा हूँ', ready: 'आप बोलिए', waiting: 'तैयार',
     start: 'बात शुरू करें', placeholder: 'अपना काम लिखिए…',
@@ -139,8 +140,9 @@ export default function CallPage() {
         const text = data.say || data.tool.replace(/_/g, ' ')
         setCurrentStep(text)
         setSteps(s => [...s.slice(-30), { id: uuidv4(), text, done: false }])
-        if (data.tool?.startsWith('browser') || data.tool === 'open_website' || data.tool === 'web_search') setTab('screen')
-        if (data.say) speaker.say(data.say, langRef.current)
+        if (data.tool?.startsWith('browser') || data.tool === 'open_website' || data.tool === 'web_search' || data.tool === 'play_on_youtube') setTab('screen')
+        if (data.tool === 'control_media') media.run(data.args?.action, data.args?.value)
+        else if (data.say) speaker.say(data.say, langRef.current)
         break
       }
       case 'step_done':
@@ -207,8 +209,20 @@ export default function CallPage() {
       const yn = yesOrNo(text)
       if (yn) { addMsg('user', text); confirm(yn === 'yes'); return }
     }
+    // "Volume up", "pause", "aage karo": done straight away on the player, no waiting.
+    if (media.active) {
+      const cmd = parseMediaCommand(text)
+      if (cmd && media.run(cmd.action, cmd.value)) {
+        addMsg('user', text)
+        addMsg('ai', mediaSaid(cmd.action, cmd.value, heardLang || detectLang(text, talkRef.current)))
+        return
+      }
+    }
     send(text, heardLang)
   }, [pending, confirm, send])
+
+  // Turn the song down while the user is talking or the assistant is speaking.
+  useEffect(() => { media.duck(listening || speaking) }, [listening, speaking])
 
   // ---------- listening
   const startListening = useCallback(() => {
@@ -340,7 +354,7 @@ export default function CallPage() {
 
           {/* The AI Assistant: a dotted orb that listens, thinks and speaks */}
           <div className={`stage relative rounded-surface overflow-hidden shadow-lift min-h-[300px] ${inCall ? 'h-[46vh] lg:h-auto lg:flex-1 lg:min-h-[260px]' : 'h-[38vh] lg:h-auto lg:flex-1'}`}>
-            <div className="absolute inset-0"><DotOrb mood={mood} label={status} centerY={inCall ? 0.4 : 0.36} /></div>
+            <div className="absolute inset-0"><DotOrb mood={mood} label={status} centerY={inCall ? 0.36 : 0.36} size={inCall ? 0.72 : 0.9} /></div>
 
             <span className={`absolute top-3 right-3 px-3 py-1 rounded-full text-sm font-semibold flex items-center gap-1.5 ${statusTone}`}>
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}{status}
@@ -512,10 +526,10 @@ export default function CallPage() {
 
 function StageToggle({ on, onClick, label, icon: Icon, disabled }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={on}
-      className={`inline-flex items-center gap-2 min-h-[40px] pl-2.5 pr-3 rounded-full text-sm font-semibold backdrop-blur transition-colors duration-200 disabled:opacity-40 ${
+    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={on} aria-label={label} title={label}
+      className={`inline-flex items-center justify-center gap-2 min-h-[40px] min-w-[40px] px-2.5 sm:pr-3 rounded-full text-sm font-semibold backdrop-blur transition-colors duration-200 disabled:opacity-40 ${
         on ? 'bg-white/90 text-ink hover:bg-white' : 'bg-white/10 text-white/80 hover:bg-white/20'}`}>
-      <Icon className="w-4 h-4" aria-hidden="true" /> {label}
+      <Icon className="w-4 h-4" aria-hidden="true" /> <span className="hidden sm:inline" aria-hidden="true">{label}</span>
     </button>
   )
 }

@@ -129,7 +129,7 @@ export default function HomePage() {
       </section>
 
       {/* ---------- How it works: steps beside a picture of the real thing ---------- */}
-      <section id="how" aria-labelledby="how-title" className="page section scroll-mt-20 grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-14 lg:gap-20 items-center">
+      <section id="how" aria-labelledby="how-title" className="page section !pt-6 sm:!pt-8 lg:!pt-10 scroll-mt-20 grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-14 lg:gap-20 items-center">
         <div>
           <h2 id="how-title" className="h-section">{pick({ en: 'How it works', hi: 'यह कैसे काम करता है' })}</h2>
           <ol className="mt-10 space-y-8">
@@ -167,8 +167,8 @@ export default function HomePage() {
       {/* ---------- Closing call ---------- */}
       <section className="page section">
         <div className="stage relative overflow-hidden text-white rounded-surface px-6 py-12 sm:px-14 sm:py-16 flex flex-col lg:flex-row lg:items-center gap-8 justify-between">
-          <div className="hidden lg:block absolute right-56 top-1/2 -translate-y-1/2 w-72 h-72 pointer-events-none" aria-hidden="true">
-            <DotOrb dots={520} />
+          <div className="hidden lg:block absolute inset-0 pointer-events-none" aria-hidden="true">
+            <DotOrb dots={520} centerX={0.63} centerY={0.46} />
           </div>
           <div className="relative max-w-xl">
             <h2 className="text-3xl sm:text-4xl text-white">{pick({ en: 'Have some work today?', hi: 'आज कोई काम है?' })}</h2>

@@ -13,7 +13,7 @@ const api = async (path, options = {}) => {
 
 const T = {
   en: {
-    tasks: 'To-do', docs: 'Documents', upload: 'Upload a file for the AI Assistant to read', folder: 'Open the work folder', refresh: 'Refresh',
+    tasks: 'To-do', docs: 'Documents', upload: 'Upload a file for the AI Assistant to read', folder: 'Open the work folder', refresh: 'Refresh', uploadShort: 'Upload', folderShort: 'Folder',
     offline: 'The AI Assistant is not running. Double-click start-assistant.bat and try again.',
     addLabel: 'New task', addPh: 'Add a task, or just ask the AI Assistant…', add: 'Add task',
     noTasks: 'No tasks yet. Try saying “remind me to pay the electricity bill by Friday”.',
@@ -24,7 +24,7 @@ const T = {
     pri: { high: 'Urgent', normal: 'Normal', low: 'Later' }
   },
   hi: {
-    tasks: 'काम की सूची', docs: 'दस्तावेज़', upload: 'AI सहायक को पढ़ने के लिए फ़ाइल दें', folder: 'काम का फ़ोल्डर खोलें', refresh: 'ताज़ा करें',
+    tasks: 'काम की सूची', docs: 'दस्तावेज़', upload: 'AI सहायक को पढ़ने के लिए फ़ाइल दें', folder: 'काम का फ़ोल्डर खोलें', refresh: 'ताज़ा करें', uploadShort: 'फ़ाइल दें', folderShort: 'फ़ोल्डर',
     offline: 'AI सहायक चालू नहीं है। start-assistant.bat पर डबल-क्लिक करके फिर कोशिश कीजिए।',
     addLabel: 'नया काम', addPh: 'काम जोड़िए, या AI सहायक से कहिए…', add: 'काम जोड़ें',
     noTasks: 'अभी कोई काम नहीं। कहिए “शुक्रवार तक बिजली का बिल भरना याद दिलाना”।',
@@ -109,6 +109,7 @@ export default function WorkPanel({ refreshKey, onUploaded, onAsk }) {
   const visibleTasks = tasks.filter(x => showDone || !x.done)
   const openCount = tasks.filter(x => !x.done).length
   const iconBtn = 'w-10 h-10 rounded-full flex items-center justify-center text-ink hover:bg-white transition-colors duration-200'
+  const labelBtn = 'min-w-[40px] h-10 px-2.5 rounded-full inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-ink hover:bg-white transition-colors duration-200'
 
   return (
     <div className="w-full h-full flex flex-col bg-white rounded-card overflow-hidden border border-paper-line shadow-card">
@@ -123,10 +124,14 @@ export default function WorkPanel({ refreshKey, onUploaded, onAsk }) {
         </div>
         <div className="flex items-center gap-1">
           <input ref={fileInput} type="file" className="hidden" onChange={upload} accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.json,.html" />
-          <button onClick={() => fileInput.current?.click()} aria-label={t.upload} title={t.upload} className={iconBtn}>
+          <button onClick={() => fileInput.current?.click()} aria-label={t.upload} title={t.upload} className={labelBtn}>
             {uploading ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <Upload className="w-5 h-5" aria-hidden="true" />}
+            <span className="hidden xl:inline" aria-hidden="true">{t.uploadShort}</span>
           </button>
-          <button onClick={openFolder} aria-label={t.folder} title={t.folder} className={iconBtn}><FolderOpen className="w-5 h-5" aria-hidden="true" /></button>
+          <button onClick={openFolder} aria-label={t.folder} title={t.folder} className={labelBtn}>
+            <FolderOpen className="w-5 h-5" aria-hidden="true" />
+            <span className="hidden xl:inline" aria-hidden="true">{t.folderShort}</span>
+          </button>
           <button onClick={load} aria-label={t.refresh} title={t.refresh} className={iconBtn}><RefreshCw className="w-5 h-5" aria-hidden="true" /></button>
         </div>
       </div>
