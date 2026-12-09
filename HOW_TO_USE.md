@@ -1,4 +1,4 @@
-# AI Human Assistant ("Aarav"): how to use
+# AI Human Assistant: how to use
 
 An AI you talk to on a video call. It listens, understands Hindi and English, asks questions,
 and **does the work on a live screen you can watch**: opening websites, filling forms and preparing
@@ -10,14 +10,14 @@ documents. It always asks your permission before submitting anything.
 3. In **Chrome or Edge**, open http://localhost:3000/assistant, press **Start video call** and allow the microphone.
 
 ## How a call works
-- **Just speak.** With *Hands-free ON*, Aarav listens automatically after he finishes talking. Press the mic to interrupt him.
+- **Just speak.** With *Hands-free ON*, the AI Assistant listens automatically after it finishes talking. Press the mic to interrupt it.
 - **Hindi or English:** use the language button, or simply speak or type in Hindi. Replies and voice switch to Hindi.
 - **Left side:** a 3D human avatar whose lips move with its voice, with live captions.
 - **Right side ("Live Screen"):** the AI's own browser. Watch every field being filled. Each step is listed and spoken aloud.
 - **Correct anything:** say "change the mobile number to …", or click the field on the live screen and type the fix yourself.
 - **Permission gate:** submit, pay, confirm, register and similar buttons are **never pressed automatically**.
   You see an *Approve & submit* box. Say "yes / haan" or click Approve. Say "no / nahi" or click *Make changes* to edit.
-  If the website rejects the form (for example a required field is empty), Aarav tells you honestly and asks for the missing detail.
+  If the website rejects the form (for example a required field is empty), the AI Assistant tells you honestly and asks for the missing detail.
 
 ## Try the demo
 Click **🚔 File a complaint (demo)**, or say:

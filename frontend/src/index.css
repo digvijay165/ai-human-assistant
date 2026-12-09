@@ -1,6 +1,5 @@
-@import '@fontsource/baloo-2/600.css';
-@import '@fontsource/baloo-2/700.css';
-@import '@fontsource/baloo-2/800.css';
+@import '@fontsource-variable/anek-latin/wght.css';
+@import '@fontsource-variable/anek-devanagari/wght.css';
 @import '@fontsource/mukta/400.css';
 @import '@fontsource/mukta/500.css';
 @import '@fontsource/mukta/600.css';
@@ -13,7 +12,7 @@
 @layer base {
   html { @apply antialiased; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   body { @apply bg-paper text-ink font-body text-base; }
-  h1, h2, h3 { @apply font-display text-ink; letter-spacing: -0.01em; text-wrap: balance; }
+  h1, h2, h3 { @apply font-display text-ink; letter-spacing: -0.015em; text-wrap: balance; font-weight: 650; }
   p { text-wrap: pretty; }
   ::selection { background: #FDF1D6; }
   :focus-visible { outline: 3px solid #F2A516; outline-offset: 2px; border-radius: 6px; }
@@ -24,21 +23,27 @@
     @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors
            disabled:opacity-50 disabled:cursor-not-allowed select-none;
   }
-  .btn-call { @apply btn bg-leaf text-white hover:bg-leaf-deep px-7 py-3.5 text-lg; }
+  .btn-call { @apply btn bg-leaf text-white hover:bg-leaf-deep px-7 min-h-[56px] text-lg; }
   .btn-ink { @apply btn bg-ink text-white hover:bg-ink-soft px-5 py-2.5; }
-  .btn-quiet { @apply btn bg-white text-ink border border-paper-line hover:border-ink/40 px-5 py-2.5; }
+  .btn-quiet { @apply btn bg-white text-ink border border-paper-line hover:border-ink/40 px-5 min-h-[48px]; }
 
   /* Page rhythm */
   .page { @apply max-w-page mx-auto px-4 sm:px-6 lg:px-8; }
   .section { @apply py-16 sm:py-20 lg:py-24; }
   .h-section { @apply text-3xl sm:text-4xl font-bold; }
-  .lede { @apply text-lg text-ink-soft max-w-measure; }
+  .lede { @apply text-lg sm:text-xl text-ink-soft max-w-measure leading-relaxed; }
+  .stage { @apply bg-[radial-gradient(ellipse_at_center,#2A3478_0%,#161D4A_75%)]; }
   .surface { @apply bg-white border border-paper-line rounded-card shadow-card; }
 
   .field {
     @apply w-full bg-white border border-paper-line rounded-xl px-4 py-3 text-ink placeholder-ink-faint
            focus:outline-none focus:border-ink focus:ring-2 focus:ring-marigold/40;
   }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

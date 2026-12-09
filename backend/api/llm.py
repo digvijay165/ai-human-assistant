@@ -8,6 +8,8 @@ Set GROQ_API_KEY in backend/.env (see backend/.env.example).
 import json
 import logging
 import os
+import re
+import time
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -16,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
 DEFAULT_MODEL = "openai/gpt-oss-120b"
+# Has its own free-tier limit, so it takes over when the main model is busy for the minute.
+FALLBACK_MODEL = "openai/gpt-oss-20b"
 # Used if the configured model is retired: the first one this key can use wins.
 PREFERRED_MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "moonshotai/kimi-k2-instruct",
                     "qwen/qwen3-32b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]
@@ -39,7 +43,7 @@ class GroqClient:
         return key
 
     def chat(self, messages: List[Dict[str, Any]], tools: Optional[list] = None,
-             temperature: float = 0.3, max_tokens: int = 1500) -> Dict[str, Any]:
+             temperature: float = 0.3, max_tokens: int = 1200) -> Dict[str, Any]:
         """Returns {"message": {"content": str, "tool_calls": [{"id", "function": {"name", "arguments"}}]}}."""
         body: Dict[str, Any] = {
             "model": self.model,
@@ -47,6 +51,9 @@ class GroqClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if "gpt-oss" in self.model:
+            # Low reasoning = fewer tokens (the free limit is per minute) and quicker spoken replies.
+            body["reasoning_effort"] = os.environ.get("GROQ_REASONING", "low")
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"
@@ -74,6 +81,26 @@ class GroqClient:
         return {"message": {"content": msg.get("content") or "", "tool_calls": calls}}
 
     def _post(self, body):
+        r = self._post_once(body)
+        if r.status_code != 429:
+            return r
+        # Free tier limits are per model, per minute. Try the backup model (its own limit) first,
+        # then wait briefly for the main one, so a busy minute does not stop the user's command.
+        waits = [_retry_after(r)]
+        backup = os.environ.get("GROQ_FALLBACK_MODEL", FALLBACK_MODEL)
+        if backup and backup != body["model"]:
+            logger.warning(f"{body['model']} hit its rate limit; using {backup} for this request.")
+            r2 = self._post_once({**body, "model": backup})
+            if r2.status_code != 429:
+                return r2
+            waits.append(_retry_after(r2))
+        wait = min((w for w in waits if w is not None), default=None)
+        if wait is not None and wait <= 30:
+            time.sleep(wait + 0.5)
+            r = self._post_once(body)
+        return r
+
+    def _post_once(self, body):
         try:
             return self._http.post("/chat/completions", json=body,
                                    headers={"Authorization": f"Bearer {self.api_key}"})
@@ -134,3 +161,15 @@ def _explain(r: httpx.Response) -> str:
     except Exception:
         detail = r.text
     return f"Groq API error {r.status_code}: {str(detail)[:200]}"
+
+
+def _retry_after(r) -> Optional[float]:
+    """Seconds Groq asks us to wait, from the retry-after header or 'try again in 7.5s' in the message."""
+    try:
+        return float(r.headers.get("retry-after"))
+    except (TypeError, ValueError):
+        pass
+    m = re.search(r"try again in (?:(\d+)m)?([\d.]+)s", r.text)
+    if m:
+        return int(m.group(1) or 0) * 60 + float(m.group(2))
+    return None

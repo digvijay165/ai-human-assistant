@@ -5,7 +5,7 @@ import HelpPage from './pages/HelpPage'
 import Navbar from './components/Navbar'
 import { LangProvider } from './lib/lang'
 
-// The call page carries the 3D avatar (three.js); load it only when needed
+// The call page is the heaviest screen; load it only when needed
 const CallPage = lazy(() => import('./pages/CallPage'))
 
 const Loading = () => (

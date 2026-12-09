@@ -2,7 +2,7 @@
 
 **An AI that doesn't just talk, but understands, guides and performs real-world digital tasks for people.**
 
-You talk to **Aarav**, a human-like AI, on a video call in **Hindi or English**. He listens, asks questions to understand
+You talk to the **AI Assistant**, a human-like AI, on a video call in **Hindi or English**. It listens, asks questions to understand
 what you need, and then **does the work on a live screen you can watch**: opening websites, filling forms, and preparing
 applications, complaints and other documents. He explains every step by voice, and **always asks your permission before
 submitting anything important**.
@@ -31,12 +31,12 @@ The app runs on your PC. Its thinking is done by an open model on **Groq** (free
 
 ```
 You:   My phone was stolen, I want to file a complaint.
-Aarav: I'm sorry to hear that. I'm opening the complaint portal now… What's your full name, mobile number and city?
+Assistant: I'm sorry to hear that. I'm opening the complaint portal now… What's your full name, mobile number and city?
 You:   Ramesh Kumar, 9876543210, Jaipur. It happened yesterday at Johari Bazaar, someone snatched it.
-Aarav: Filling in the form with your details… Done. Shall I submit it?
+Assistant: Filling in the form with your details… Done. Shall I submit it?
 You:   Haan, submit kar do.
        [Permission box: "Approve & submit"] → approved
-Aarav: Your complaint is registered. Your reference number is DEMO-20261207-8294.
+Assistant: Your complaint is registered. Your reference number is DEMO-20261207-8294.
 ```
 
 A local **demo complaint portal** (`/demo/complaint`) is included so you can practise safely. Nothing is sent anywhere.

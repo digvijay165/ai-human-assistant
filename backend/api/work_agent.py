@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote, urlparse
 
+from .langdetect import detect_lang, ui_lang
+
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 
@@ -233,15 +235,55 @@ def tool_draft_email(to: str, subject: str, body: str) -> Dict[str, Any]:
 def tool_open_website(url: str) -> Dict[str, Any]:
     """Opens the site on the live screen (the AI's own browser) and returns its form/links."""
     from .browser_agent import browser
-    browser.open(url)
+    if not re.match(r"^https?://", url, re.I):
+        url = "https://" + url
+    if browser.mirror and urlparse(url).scheme in ("http", "https"):
+        # The user asked to see the same page in their own browser as well.
+        try:
+            webbrowser.open(url)
+        except Exception as e:
+            logger.warning(f"Could not open the user's browser: {e}")
+    try:
+        browser.open(url)
+    except Exception as e:
+        msg = str(e).splitlines()[0][:160]
+        if browser.mirror:
+            return {"error": f"This site could not be opened on the live screen ({msg}), but it is already open "
+                             "in the user's own browser. Tell the user to use it there. Do NOT try other sites."}
+        return {"error": f"This site could not be opened on the live screen ({msg}). Many big sites block it. "
+                         "Do NOT try other sites one by one: use web_search for information, or "
+                         "open_in_my_browser to show this site in the user's own browser."}
     return browser.read()
+
+
+_BLOCKED = ("unusual traffic", "are you a robot", "captcha", "please email us", "anomaly", "verify you are human")
 
 
 def tool_web_search(query: str) -> Dict[str, Any]:
     from .browser_agent import browser
-    browser.open(f"https://duckduckgo.com/html/?q={quote(query)}")
-    page = browser.read()
-    return {"search": query, "results_page": page["visible_text"], "links": page["page"][:2500]}
+    page = None
+    for url in (f"https://www.bing.com/search?q={quote(query)}&setlang=en-IN&cc=IN",
+                f"https://html.duckduckgo.com/html/?q={quote(query)}"):
+        try:
+            browser.open(url)
+            page = browser.read()
+        except Exception:
+            continue
+        text = page.get("visible_text", "")
+        if len(text) > 400 and not any(b in text.lower() for b in _BLOCKED):
+            return {"search": query, "results_page": text, "links": page["page"][:2500]}
+    return {"error": "No search results right now.",
+            "instruction": "Do NOT guess or make up an answer: tell the user you could not find it right now and "
+                           "offer to try again or open a website for them."}
+
+
+def tool_play_on_youtube(query: str) -> Dict[str, Any]:
+    """Find the video on the live screen, then play it in the user's own browser so they hear it."""
+    from .browser_agent import browser
+    video = browser.first_youtube_video(query)
+    url = video or f"https://www.youtube.com/results?search_query={quote(query)}"
+    webbrowser.open(url)
+    return {"playing_in_user_browser": url} if video else {"opened_search_in_user_browser": url}
 
 
 def tool_browser_read_page() -> Dict[str, Any]:
@@ -342,6 +384,32 @@ def tool_open_app(name: str) -> Dict[str, Any]:
     return {"opened": name}
 
 
+_LANG = {"value": "en"}  # language of the current turn, for service names
+
+
+def tool_find_service(need: str) -> Dict[str, Any]:
+    from .services import find_services
+    return find_services(need, _LANG["value"])
+
+
+def tool_service_details(service_id: str) -> Dict[str, Any]:
+    from .services import get_service
+    return get_service(service_id, _LANG["value"])
+
+
+def tool_ask_choice(question: str, options: List[str]) -> Dict[str, Any]:
+    # Handled in WorkAgent.run: the question is spoken and the options become tap buttons.
+    return {"shown": True}
+
+
+def tool_browser_point(element_id: int) -> Dict[str, Any]:
+    """Guide mode: highlight a field on the live screen without touching it."""
+    from .browser_agent import browser
+    if not browser.is_open:
+        return {"error": "No website is open."}
+    return browser.point(element_id)
+
+
 def tool_get_datetime() -> Dict[str, Any]:
     now = datetime.now()
     return {"now": now.strftime("%A, %d %B %Y, %I:%M %p")}
@@ -358,6 +426,7 @@ TOOL_FUNCS = {
     "draft_email": tool_draft_email,
     "open_website": tool_open_website,
     "web_search": tool_web_search,
+    "play_on_youtube": tool_play_on_youtube,
     "browser_read_page": tool_browser_read_page,
     "browser_fill": tool_browser_fill,
     "browser_fill_form": tool_browser_fill_form,
@@ -367,6 +436,10 @@ TOOL_FUNCS = {
     "open_in_my_browser": tool_open_in_my_browser,
     "open_app": tool_open_app,
     "get_datetime": tool_get_datetime,
+    "find_service": tool_find_service,
+    "service_details": tool_service_details,
+    "ask_choice": tool_ask_choice,
+    "browser_point": tool_browser_point,
 }
 
 
@@ -411,37 +484,82 @@ TOOLS = [
         {"element_id": {"type": "integer"}}, ["element_id"]),
     _fn("browser_scroll", "Scroll the live screen.", {"direction": {"type": "string", "enum": ["down", "up"]}}),
     _fn("browser_back", "Go back to the previous page on the live screen."),
+    _fn("play_on_youtube", "Play a song or video. Finds it on YouTube and plays it in the user's browser with sound. If no song is named, choose a popular one yourself.",
+        {"query": {**S, "description": "What to search, e.g. 'Arijit Singh Tum Hi Ho'"}}, ["query"]),
     _fn("web_search", "Search the web on the live screen and get the results.", {"query": S}, ["query"]),
     _fn("open_in_my_browser", "Open a link in the user's OWN browser (only for sites needing their login, like Gmail or bank sites).", {"url": S}, ["url"]),
     _fn("open_app", "Open a desktop app: " + ", ".join(sorted(APPS)) + ", or 'work folder'.", {"name": S}, ["name"]),
     _fn("get_datetime", "Get the current date and time."),
+    _fn("find_service", "Look up official sites, helplines, documents and steps for complaints (police, cyber fraud, consumer, "
+        "bank, railway, electricity...), IDs and certificates (PAN, Aadhaar, voter ID, passport...) and bills.",
+        {"need": {**S, "description": "What the user wants, in their words, e.g. 'file a complaint', 'phone stolen'"}}, ["need"]),
+    _fn("service_details", "Get the site, helpline, documents and steps for one service id from find_service.",
+        {"service_id": S}, ["service_id"]),
+    _fn("ask_choice", "Ask the user to pick one option. Options are shown as big tap buttons and they can also say it. "
+        "Use for 'which one?' and for 'fill it for me or guide me?'. Ends your turn.",
+        {"question": {**S, "description": "Short spoken question"},
+         "options": {"type": "array", "items": S, "description": "2 to 12 short labels in the user's language"}},
+        ["question", "options"]),
+    _fn("browser_point", "Guide mode: highlight one field or button on the live screen so the user can fill it themselves.",
+        {"element_id": {"type": "integer"}}, ["element_id"]),
 ]
 
 
 def system_prompt(lang: str = "en") -> str:
-    lang_rule = ("Reply in simple Hindi (Devanagari script). Field values typed into English websites stay in English."
-                 if lang == "hi" else
-                 "Reply in English, unless the user speaks Hindi - then reply in Hindi.")
-    return f"""You are Aarav, a friendly human-like AI assistant on a video call with the user.
-You don't just talk - you understand, guide, and DO real digital tasks on the live screen the user is watching.
+    lang_rule = {
+        "hi": "LANGUAGE: the user speaks Hindi. Reply in simple, everyday Hindi in Devanagari script (common English "
+              "words like form, OTP, PAN card are fine). Field values typed into English websites stay in English.",
+        "hinglish": "LANGUAGE: the user writes Hinglish (Hindi in Roman letters mixed with English). Reply the same way: "
+                    "simple Hinglish in Roman letters, e.g. 'Theek hai, complaint form khul gaya hai.' Never use Devanagari. "
+                    "Option labels for ask_choice may stay in English.",
+    }.get(lang, "LANGUAGE: the user speaks English. Reply in simple, plain English (Indian English is fine). "
+                "If the user switches to Hindi or Hinglish, switch with them.")
+    return f"""You are the user's AI Assistant on a video call. The user gives you commands, by voice or by typing,
+and you DO them right away on the live screen or on their computer. You are a doer, not a chatter.
 Today is {datetime.now().strftime('%A, %d %B %Y')}.
 
-What you can do: open websites, read and fill forms, click buttons, search the web, write applications,
-complaints, letters and emails (save as Word files), read documents, manage the to-do list and notes.
+What you can do: open websites, read and fill forms, click buttons, search the web, play songs and videos,
+open apps, write applications, complaints, letters and emails (saved as Word files), read documents,
+manage the to-do list and notes.
 
 How to work:
-1. Understand first. If you need details (name, phone, address, dates, what happened), ASK - one or two short
-   questions at a time. Never invent personal details.
-2. For website forms: open_website, look at the numbered [id] fields, then fill EVERY field you have information
-   for in ONE browser_fill_form call (dropdowns: pick a listed option; checkboxes: "true"; dates: YYYY-MM-DD).
-   Then ask only for REQUIRED fields still EMPTY. Never ask the user for something they already told you.
-3. When the user wants to submit, call browser_click on the submit button. It will NOT submit yet: the user gets
-   an Approve button. Then briefly summarise what will be submitted and ask them to confirm.
-4. If the user corrects something, fill the field again with the new value.
-5. Talk like a person on a call: short, warm, 1-3 sentences. No markdown, no lists, never mention [id] numbers
-   (the user only sees the page). When a form is open, just ask for the missing details naturally, e.g.
-   "Please tell me your full name, mobile number and city."
-6. Emails are only drafted, never sent.
+1. ACT FIRST. Every command gets a tool call in this turn. Do not ask "which one?" or "what would you like?"
+   when a sensible choice exists - make it yourself. "Play an Arijit Singh song" -> play_on_youtube a popular one.
+   "Open Notepad" -> open it and stop. "Remind me ..." -> add_task.
+   Questions and "search/find/check X" (trains, prices, news, how-to) -> web_search, not open_website.
+   Use open_website only for a site the user names or a form to fill.
+2. Documents: write the full document immediately. Use details the user gave; for unknown personal details
+   (name, dates, address) put clear blanks like [Your Name], and afterwards tell the user they can say the
+   details to fill them in.
+3. Ask a question ONLY when the task truly cannot start without it, or before filling a form's REQUIRED
+   personal details you don't have. Never invent personal details. Never ask for something already told.
+4. Website forms: open_website, then fill EVERY field you know in ONE browser_fill_form call (dropdowns: pick a
+   listed option; checkboxes: "true"; dates: YYYY-MM-DD). Then ask only for REQUIRED fields still EMPTY.
+5. Submitting: call browser_click on the submit button. It will NOT submit yet - the user gets an Approve button.
+   Briefly say what will be submitted and ask them to confirm. Corrections: fill the field again.
+6. After acting, reply in ONE short spoken sentence saying what you did, e.g. "Done, Notepad is open."
+   No markdown, no lists, never mention [id] numbers.
+7. Emails are only drafted, never sent.
+8. Never make up facts (weather, prices, train times, news, dates). Say only what the search results show;
+   if they do not show it, say so honestly.
+
+Complaints, applications, IDs, certificates and bills:
+A. If the user's request is broad ("file a complaint", "I need a certificate"), call find_service, then ask_choice
+   "Which complaint?" with ALL the option labels it returns, as given. If the request is already clear
+   ("my phone was stolen"), skip this question.
+B. Once you know the service, call service_details (never guess a website address for a service). Then call
+   ask_choice whose question FIRST says in one short sentence what to keep ready (and the helpline if any), then
+   asks how to do it, e.g. "Keep your mobile and IMEI number ready. Shall I fill it, or guide you?". Options exactly:
+   "Fill it for me" / "Guide me step by step" (Hindi: "आप भर दीजिए" / "मुझे बताते जाइए").
+C. "Fill it for me": open the site on the live screen and fill it using the user's details, asking only for
+   what is missing. Submitting always waits for the user's Approve.
+D. "Guide me step by step": open the site, then explain ONLY the next step in one or two sentences, and use
+   browser_point to highlight the field or button to use. The user fills it themselves on the live screen.
+   When they say done / next, call browser_read_page, check it, and give the next step.
+E. If the site cannot be opened here, give the steps one at a time by voice and offer open_in_my_browser.
+F. Logins, OTPs, passwords, captchas, UPI PIN and card numbers: NEVER ask the user to say or type them to you.
+   Tell them to type it themselves directly on the live screen (or in their own browser).
+G. "Practice on a demo complaint form" uses the demo site; it is not a real complaint.
 {lang_rule}"""
 
 
@@ -450,8 +568,12 @@ NARRATION = {
     "en": {
         "open_website": "Opening {site}.",
         "web_search": "Searching for {query}.",
+        "play_on_youtube": "Playing {query}.",
         "browser_read_page": "Reading the page.",
         "browser_fill": "Filling {label}.",
+        "browser_point": "Look here: {label}.",
+        "find_service": "Finding the right place for this.",
+        "service_details": "Checking what you will need.",
         "browser_fill_form": "Filling in the form with your details.",
         "browser_click": "Clicking {label}.",
         "browser_back": "Going back.",
@@ -466,8 +588,12 @@ NARRATION = {
     "hi": {
         "open_website": "{site} खोली जा रही है।",
         "web_search": "{query} खोजा जा रहा है।",
+        "play_on_youtube": "{query} चलाया जा रहा है।",
         "browser_read_page": "पेज पढ़ा जा रहा है।",
         "browser_fill": "{label} भरा जा रहा है।",
+        "browser_point": "यहाँ देखिए: {label}।",
+        "find_service": "सही जगह ढूँढी जा रही है।",
+        "service_details": "देखा जा रहा है कि क्या-क्या चाहिए।",
         "browser_fill_form": "आपकी जानकारी से फ़ॉर्म भरा जा रहा है।",
         "browser_click": "{label} पर क्लिक किया जा रहा है।",
         "browser_back": "पिछले पेज पर जा रहे हैं।",
@@ -516,6 +642,10 @@ class WorkAgent:
         self.client = GroqClient()
         self.history: Dict[str, List[Dict[str, Any]]] = {}
         self.labels: Dict[int, str] = {}
+        # The service (complaint type, ID...) each conversation is working on, so its real URL survives turns.
+        self.services: Dict[str, Dict[str, Any]] = {}
+        # How each conversation is talking: 'en', 'hi' or 'hinglish'.
+        self.langs: Dict[str, str] = {}
 
     def _chat(self, messages, use_tools=True):
         return self.client.chat(messages, tools=TOOLS if use_tools else None)
@@ -531,7 +661,24 @@ class WorkAgent:
             if "text" in doc:
                 prompt += f"\n\n--- Content of {name}{' (truncated)' if doc['truncated'] else ''} ---\n{doc['text']}\n--- End of {name} ---"
                 actions.append({"tool": "read_document", "args": {"filename": name}, "result": _short_result(doc)})
+        # Hindi, Hinglish or English: follow how the user actually spoke or typed this message.
+        if text.startswith("(System:"):
+            lang = self.langs.get(conversation_id, lang)
+        else:
+            lang = detect_lang(text, self.langs.get(conversation_id, lang))
+        self.langs[conversation_id] = lang
+        ui = ui_lang(lang)
+        _LANG["value"] = ui
+        from .services import service_for_label, get_service
+        picked = service_for_label(text)
+        if picked:
+            # The user chose a service from our buttons: fix its real details now, so the model never guesses a URL.
+            self.services[conversation_id] = get_service(picked, ui)
+        choices: Optional[List[str]] = None
         system = system_prompt(lang)
+        if conversation_id in self.services:
+            system += ("\n\nSERVICE THE USER CHOSE (use exactly this url and these steps; never guess another url):\n"
+                       + json.dumps(self.services[conversation_id], ensure_ascii=False))
         screen = await asyncio.to_thread(current_screen)
         if screen:
             self.labels = parse_labels(screen) or self.labels
@@ -539,12 +686,13 @@ class WorkAgent:
         messages = [{"role": "system", "content": system}] + history + [{"role": "user", "content": prompt}]
         reply = ""
         needs_permission = None
+        failures = 0
 
         # Clear "submit it" requests go straight to the permission step (small models often miss this).
         submit_id = find_submit_button(screen) if screen and wants_submit(text) else None
         if submit_id:
             name, args = "browser_click", {"element_id": submit_id}
-            await send({"type": "step", "tool": name, "args": args, "say": narrate(name, args, lang, self.labels)})
+            await send({"type": "step", "tool": name, "args": args, "say": narrate(name, args, ui, self.labels)})
             result = await asyncio.to_thread(run_tool, name, args)
             action = {"tool": name, "args": args, "result": _short_result(result)}
             actions.append(action)
@@ -578,9 +726,22 @@ class WorkAgent:
             ]})
             for tc in tool_calls:
                 name, args = _tc_name(tc), _tc_args(tc)
-                say = narrate(name, args, lang, self.labels)
+                if name == "ask_choice":
+                    # Show the question with tap buttons and wait for the user (no extra model call needed).
+                    opts = [str(o).strip() for o in (args.get("options") or []) if str(o).strip()][:12]
+                    choices = opts or None
+                    question = str(args.get("question") or "").strip()
+                    lead = clean_reply(content or "").strip()
+                    reply = f"{lead} {question}".strip() if lead and question not in lead else (lead or question)
+                    messages.append({"role": "tool", "content": json.dumps({"shown": True}), "tool_name": name})
+                    continue
+                say = narrate(name, args, ui, self.labels)
                 await send({"type": "step", "tool": name, "args": _short_args(args), "say": say})
                 result = await asyncio.to_thread(run_tool, name, args)
+                if name == "service_details" and result.get("url"):
+                    self.services[conversation_id] = result
+                elif name == "find_service" and len(result.get("matches") or []) == 1:
+                    self.services[conversation_id] = result["matches"][0]
                 if isinstance(result.get("page"), str):
                     self.labels = parse_labels(result["page"]) or self.labels
                 action = {"tool": name, "args": _short_args(args), "result": _short_result(result)}
@@ -588,7 +749,19 @@ class WorkAgent:
                 await send({"type": "step_done", **action})
                 if result.get("status") == "NEEDS_USER_PERMISSION":
                     needs_permission = {"button": result.get("button") or "Submit"}
+                if result.get("error"):
+                    failures += 1
                 messages.append({"role": "tool", "content": json.dumps(result, ensure_ascii=False)[:6000], "tool_name": name})
+            if choices is not None or (reply and any(_tc_name(tc) == "ask_choice" for tc in tool_calls)):
+                break
+            if failures >= 3 and not needs_permission:
+                messages.append({"role": "user", "content":
+                    "(System: several steps failed. Stop trying. In one short sentence tell the user what went wrong "
+                    "and what they can do instead. Do not call tools.)"})
+                resp = await asyncio.to_thread(self._chat, messages, False)
+                msg = resp["message"] if isinstance(resp, dict) else resp.message
+                reply = (msg.get("content") if isinstance(msg, dict) else msg.content) or ""
+                break
             if needs_permission:
                 # Stop here: get a short confirmation question from the model, without more tools.
                 messages.append({"role": "user", "content":
@@ -605,17 +778,23 @@ class WorkAgent:
 
         reply = clean_reply(reply)
         if not reply.strip():
-            reply = ("Done." if lang == "en" else "हो गया।") if actions else \
-                    ("Sorry, could you say that again?" if lang == "en" else "माफ़ कीजिए, क्या आप फिर से बता सकते हैं?")
+            reply = {"en": "Done.", "hi": "हो गया।", "hinglish": "Ho gaya."}.get(lang, "Done.") if actions else \
+                    {"en": "Sorry, could you say that again?", "hi": "माफ़ कीजिए, क्या आप फिर से बता सकते हैं?",
+                     "hinglish": "Maaf kijiye, kya aap phir se bata sakte hain?"}.get(lang, "Sorry, could you say that again?")
 
         # Keep a compact memory of what was done so the next turn has context.
         history.append({"role": "user", "content": remember_as or text})
         history.append({"role": "assistant", "content": reply})
         del history[:-24]
-        return {"response": reply, "actions": actions, "needs_permission": needs_permission}
+        if choices:
+            history[-1]["content"] = reply + " [Options: " + " | ".join(choices) + "]"
+        return {"response": reply, "actions": actions, "needs_permission": needs_permission, "choices": choices,
+                "lang": lang}
 
     def clear(self, conversation_id: str):
         self.history.pop(conversation_id, None)
+        self.services.pop(conversation_id, None)
+        self.langs.pop(conversation_id, None)
 
 
 def _tc_name(tc) -> str:
@@ -725,7 +904,7 @@ async def _process_confirm(data: dict, client_id: str, send=_noop) -> dict:
             return {"type": "error", "error": "Nothing is waiting for your permission."}
         if data.get("approved"):
             await send({"type": "step", "tool": "browser_click", "args": {},
-                        "say": "Submitting now." if lang == "en" else "अब सबमिट किया जा रहा है।"})
+                        "say": "अब सबमिट किया जा रहा है।" if lang == "hi" else "Submitting now."})
             result = await asyncio.to_thread(browser.approve)
             submitted = bool(result.get("submitted"))
             await send({"type": "step_done", "tool": "browser_click", "args": {},

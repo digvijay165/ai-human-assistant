@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, XCircle, Loader2, Phone, Plus } from 'lucide-react'
+import { CheckCircle2, XCircle, Loader2, Mic, Plus } from 'lucide-react'
 import { useLang } from '../lib/lang'
 import { canListen } from '../lib/voice'
 import Footer from '../components/Footer'
@@ -19,37 +19,37 @@ function useChecks() {
 
 const FAQ = [
   {
-    q: { en: 'Aarav says “not connected”. What do I do?', hi: 'Aarav “कनेक्ट नहीं है” बोल रहा है, क्या करूँ?' },
+    q: { en: 'The AI Assistant says “not connected”. What do I do?', hi: 'AI सहायक “कनेक्ट नहीं है” बोल रहा है, क्या करूँ?' },
     a: {
       en: 'The helper program on your computer is not running. Double-click start-assistant.bat in the project folder, wait for two black windows to open, then refresh this page.',
       hi: 'कंप्यूटर पर सहायक प्रोग्राम चालू नहीं है। प्रोजेक्ट फ़ोल्डर में start-assistant.bat पर डबल-क्लिक कीजिए, दो काली विंडो खुलने तक रुकिए, फिर यह पेज रिफ़्रेश कीजिए।'
     }
   },
   {
-    q: { en: 'He does not hear me.', hi: 'वह मेरी आवाज़ नहीं सुन रहा।' },
+    q: { en: 'It does not hear me.', hi: 'वह मेरी आवाज़ नहीं सुन रहा।' },
     a: {
       en: 'Use Chrome or Edge. When the browser asks for the microphone, press Allow. If you pressed Block by mistake, click the lock icon next to the address and allow the microphone. You can always type instead.',
       hi: 'Chrome या Edge इस्तेमाल कीजिए। ब्राउज़र माइक्रोफ़ोन माँगे तो Allow दबाइए। ग़लती से Block दबा दिया हो, तो पते के पास ताले के निशान पर क्लिक करके माइक्रोफ़ोन चालू कीजिए। आप लिखकर भी बात कर सकते हैं।'
     }
   },
   {
-    q: { en: 'He is slow to answer.', hi: 'वह जवाब देने में देर लगाता है।' },
+    q: { en: 'It is slow to answer.', hi: 'वह जवाब देने में देर लगाता है।' },
     a: {
-      en: 'Aarav thinks with Groq over the internet, so a slow connection makes him slower. Each step he takes is shown in the list under the screen.',
-      hi: 'Aarav इंटरनेट पर Groq से सोचता है, इसलिए धीमे इंटरनेट पर वह भी धीमा चलता है। वह क्या कर रहा है, यह स्क्रीन के नीचे की सूची में दिखता है।'
+      en: 'The AI Assistant thinks with Groq over the internet, so a slow connection makes it slower. Each step it takes is shown in the list under the screen.',
+      hi: 'AI सहायक इंटरनेट पर Groq से सोचता है, इसलिए धीमे इंटरनेट पर वह भी धीमा चलता है। वह क्या कर रहा है, यह स्क्रीन के नीचे की सूची में दिखता है।'
     }
   },
   {
-    q: { en: 'He filled something wrong.', hi: 'उसने कुछ ग़लत भर दिया।' },
+    q: { en: 'It filled something wrong.', hi: 'उसने कुछ ग़लत भर दिया।' },
     a: {
       en: 'Just say it: “the city is Jaipur, not Jodhpur”. Or click the field on the screen and type the right value yourself.',
       hi: 'बस बोल दीजिए: “शहर जयपुर है, जोधपुर नहीं”। या स्क्रीन पर उस खाने पर क्लिक करके सही जानकारी ख़ुद लिखिए।'
     }
   },
   {
-    q: { en: 'Can he submit a form without asking me?', hi: 'क्या वह मुझसे पूछे बिना फ़ॉर्म भेज सकता है?' },
+    q: { en: 'Can it submit a form without asking me?', hi: 'क्या वह मुझसे पूछे बिना फ़ॉर्म भेज सकता है?' },
     a: {
-      en: 'No. Before any Submit, Send or Pay button he stops and waits for your yes.',
+      en: 'No. Before any Submit, Send or Pay button it stops and waits for your yes.',
       hi: 'नहीं। सबमिट, भेजें या पेमेंट वाले किसी भी बटन से पहले वह रुकता है और आपकी हाँ का इंतज़ार करता है।'
     }
   },
@@ -89,8 +89,8 @@ export default function HelpPage() {
           <h1 className="text-4xl sm:text-5xl font-extrabold">{pick({ en: 'Help and setup', hi: 'मदद और सेटअप' })}</h1>
           <p className="lede mt-4">
             {pick({
-              en: 'Check that Aarav is ready on this computer, and find quick answers to common problems.',
-              hi: 'देखिए कि Aarav इस कंप्यूटर पर तैयार है या नहीं, और आम परेशानियों के जल्दी जवाब पाइए।'
+              en: 'Check that the AI Assistant is ready on this computer, and find quick answers to common problems.',
+              hi: 'देखिए कि AI सहायक इस कंप्यूटर पर तैयार है या नहीं, और आम परेशानियों के जल्दी जवाब पाइए।'
             })}
           </p>
         </div>
@@ -106,7 +106,7 @@ export default function HelpPage() {
               fail={pick({ en: 'Not running. Double-click start-assistant.bat.', hi: 'चालू नहीं है। start-assistant.bat पर डबल-क्लिक कीजिए।' })} />
             <Check state={groq} checking={checking}
               title={pick({ en: 'Groq key', hi: 'Groq की चाबी' })}
-              ok={pick({ en: 'Set, so Aarav can think.', hi: 'लगी है, Aarav सोच सकता है।' })}
+              ok={pick({ en: 'Set, so the AI Assistant can think.', hi: 'लगी है, AI सहायक सोच सकता है।' })}
               fail={pick({ en: 'Missing. Put it after GROQ_API_KEY= in backend/.env, then restart.', hi: 'नहीं मिली। backend/.env में GROQ_API_KEY= के बाद लिखें, फिर दोबारा चालू करें।' })} />
             <Check state={mic}
               title={pick({ en: 'Voice', hi: 'आवाज़' })}
@@ -114,8 +114,8 @@ export default function HelpPage() {
               fail={pick({ en: 'Needs Chrome or Edge. You can still type.', hi: 'Chrome या Edge चाहिए। लिखकर बात कर सकते हैं।' })} />
           </ul>
           <Link to="/assistant" className={`${allOk ? 'btn-call' : 'btn-quiet'} w-full mt-4`}>
-            <Phone className="w-5 h-5" aria-hidden="true" />
-            {pick({ en: 'Talk to Aarav', hi: 'Aarav से बात करें' })}
+            <Mic className="w-5 h-5" aria-hidden="true" />
+            {pick({ en: 'Start talking', hi: 'बात शुरू करें' })}
           </Link>
         </section>
 

@@ -16,7 +16,7 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Optional
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urljoin, urlparse
 
 from datetime import datetime
 
@@ -130,6 +130,8 @@ class BrowserController:
         self.page = None
         self.pending: Optional[Dict[str, Any]] = None
         self.last_shot: Optional[bytes] = None
+        # Also open the pages the AI opens in the user's own browser (switch on the live screen).
+        self.mirror: bool = True
         self.lock = threading.Lock()
 
     # ---------- thread plumbing
@@ -276,6 +278,27 @@ class BrowserController:
                 "reason": "" if changed else "Clicked, but the page did not change - it may not have been submitted",
                 "page_text_after": after_text[:600]}
 
+    def _point(self, element_id: int):
+        el = self._el(element_id)
+        el.evaluate(HIGHLIGHT_JS)
+        self.page.wait_for_timeout(200)
+        self._shot()
+        return {"highlighted": element_id}
+
+    def _first_youtube_video(self, query: str) -> Optional[str]:
+        """Search YouTube on the live screen and return the first real video's link."""
+        self._open("https://www.youtube.com/results?search_query=" + quote_plus(query))
+        try:
+            self.page.wait_for_selector("ytd-video-renderer a#video-title", timeout=8000)
+            link = self.page.locator("ytd-video-renderer a#video-title").first
+            link.evaluate(HIGHLIGHT_JS)
+            self._shot()
+            href = link.get_attribute("href") or ""
+            return urljoin("https://www.youtube.com", href) if href.startswith("/watch") else None
+        except Exception as e:
+            logger.warning(f"No YouTube result found: {e}")
+            return None
+
     def _scroll(self, direction: str):
         self.page.mouse.wheel(0, 600 if direction != "up" else -600)
         self.page.wait_for_timeout(300)
@@ -287,6 +310,23 @@ class BrowserController:
         self._settle()
         self._shot()
         return {"now_at": self.page.url}
+
+    def _nav(self, action: str):
+        self._ensure()
+        if action == "back":
+            self.page.go_back(wait_until="domcontentloaded", timeout=20000)
+        elif action == "forward":
+            self.page.go_forward(wait_until="domcontentloaded", timeout=20000)
+        else:
+            self.page.reload(wait_until="domcontentloaded", timeout=30000)
+        self._settle()
+        return self._shot()
+
+    def _user_scroll(self, dy: float):
+        self._ensure()
+        self.page.mouse.wheel(0, dy)
+        self.page.wait_for_timeout(150)
+        return self._shot()
 
     def _user_click(self, x: float, y: float):
         self._ensure()
@@ -325,6 +365,8 @@ class BrowserController:
     def approve(self): return self.run(self._approve)
     def scroll(self, direction="down"): return self.run(self._scroll, direction)
     def back(self): return self.run(self._back)
+    def point(self, element_id): return self.run(self._point, element_id)
+    def first_youtube_video(self, query): return self.run(self._first_youtube_video, query)
     def screenshot(self): return self.run(self._screenshot)
     def close(self): return self.run(self._close)
 
@@ -383,12 +425,57 @@ def user_type(text: str = "", key: Optional[str] = None):
     return {"status": "ok"}
 
 
+def to_url(text: str) -> str:
+    """What the user typed in the address bar: a website, or words to search for."""
+    text = text.strip()
+    if re.match(r"^https?://", text, re.I):
+        return text
+    if " " not in text and re.match(r"^(localhost(:\d+)?|[\w-]+(\.[\w-]+)+)(:\d+)?(/.*)?$", text):
+        return ("http://" if text.startswith("localhost") else "https://") + text
+    return "https://www.bing.com/search?q=" + quote_plus(text)
+
+
+@router.post("/nav")
+def user_nav(action: str):
+    """Back / forward / reload buttons on the live screen."""
+    if action not in ("back", "forward", "reload"):
+        raise HTTPException(400, "Unknown action")
+    if not browser.is_open:
+        raise HTTPException(400, "Browser is not open")
+    try:
+        browser.run(browser._nav, action)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    return {"status": "ok"}
+
+
+@router.post("/scroll")
+def user_scroll(dy: float):
+    """The user scrolls the live screen with the mouse wheel or the scroll buttons."""
+    if not browser.is_open:
+        raise HTTPException(400, "Browser is not open")
+    browser.run(browser._user_scroll, max(-2000.0, min(2000.0, dy)))
+    return {"status": "ok"}
+
+
 @router.post("/open")
 def open_url(url: str):
     try:
-        return browser.open(url)
+        return browser.open(to_url(url))
     except Exception as e:
         raise HTTPException(400, str(e))
+
+
+@router.get("/mirror")
+def get_mirror():
+    return {"mirror": browser.mirror}
+
+
+@router.post("/mirror")
+def set_mirror(on: bool):
+    """Switch: also open the AI's pages in the user's own browser."""
+    browser.mirror = bool(on)
+    return {"mirror": browser.mirror}
 
 
 @router.post("/close")

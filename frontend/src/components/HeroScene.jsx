@@ -1,9 +1,10 @@
 import React from 'react'
 import { ShieldCheck, Pencil, Lock } from 'lucide-react'
 import { useLang } from '../lib/lang'
+import DotOrb from './DotOrb'
 
 /**
- * A composed picture of the product (not a screenshot): Aarav on a call, filling a real-looking
+ * A composed picture of the product (not a screenshot): the AI Assistant on a call, filling a real-looking
  * complaint form in the live browser, and stopping to ask for the user's yes.
  * Purely illustrative; screen readers get one sentence instead.
  */
@@ -21,8 +22,8 @@ export default function HeroScene() {
     <figure className="relative w-full max-w-[38rem] mx-auto lg:mx-0 pb-28 sm:pb-36">
       <figcaption className="sr-only">
         {pick({
-          en: 'Example: Aarav fills a complaint form on screen and waits for your yes before submitting.',
-          hi: 'उदाहरण: Aarav स्क्रीन पर शिकायत फ़ॉर्म भरता है और भेजने से पहले आपकी हाँ का इंतज़ार करता है।'
+          en: 'Example: the AI Assistant fills a complaint form on screen and waits for your yes before submitting.',
+          hi: 'उदाहरण: AI सहायक स्क्रीन पर शिकायत फ़ॉर्म भरता है और भेजने से पहले आपकी हाँ का इंतज़ार करता है।'
         })}
       </figcaption>
 
@@ -63,11 +64,13 @@ export default function HeroScene() {
           </div>
         </div>
 
-        {/* Aarav on the call */}
+        {/* The AI Assistant on the call */}
         <div className="absolute -left-3 sm:-left-10 bottom-0 w-36 sm:w-52 rounded-card overflow-hidden shadow-lift bg-gradient-to-b from-ink-soft to-ink ring-4 ring-paper">
-          <img src="/images/aarav-portrait.webp" alt="" width="480" height="480" className="w-full h-36 sm:h-40 object-cover object-top" />
+          <div className="w-full h-36 sm:h-40 bg-[radial-gradient(ellipse_at_center,#2A3478_0%,#161D4A_75%)]">
+            <DotOrb demo dots={420} />
+          </div>
           <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-ink/70 text-white text-xs font-semibold rounded-full px-2.5 py-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-alert" /> Aarav
+            <span className="w-1.5 h-1.5 rounded-full bg-alert" /> AI Assistant
           </div>
           <p className="px-3 py-2.5 text-xs sm:text-sm text-white leading-snug bg-ink">
             {pick({ en: '“I’ve written Jaipur as the city. Is that right?”', hi: '“शहर में जयपुर लिख दिया है। सही है?”' })}

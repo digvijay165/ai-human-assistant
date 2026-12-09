@@ -1,8 +1,8 @@
-/** Design tokens for Aarav, a public helper for everyday online work.
+/** Design tokens for the AI Assistant, a public helper for everyday online work.
  *  paper    – pale form-paper background; white is the working surface
  *  ink      – navy for text and structure (trust)
  *  leaf     – the one action colour: start / talk / approve (people know green from phone calls)
- *  marigold – only where Aarav asks your permission
+ *  marigold – only where the AI Assistant asks your permission
  *  alert    – errors and ending the call
  */
 export default {
@@ -11,14 +11,18 @@ export default {
     extend: {
       colors: {
         paper: { DEFAULT: '#F2F5EF', deep: '#E4EADF', line: '#D3DBCC' },
+        night: { DEFAULT: '#161D4A', soft: '#2A3478' },   // the assistant's dark stage
+        sky: { DEFAULT: '#3559C7', tint: '#E3EAFB' },     // information / search tasks
         ink: { DEFAULT: '#1B2559', soft: '#3A4578', muted: '#5B6478', faint: '#8A92A6' },
         marigold: { DEFAULT: '#F2A516', deep: '#9A5800', tint: '#FDF1D6' },
         leaf: { DEFAULT: '#12805C', deep: '#0C6447', tint: '#DCF0E7' },
         alert: { DEFAULT: '#B4232C', tint: '#FBE4E4' }
       },
       fontFamily: {
-        display: ['"Baloo 2"', 'system-ui', 'sans-serif'],
-        body: ['Mukta', 'system-ui', 'sans-serif']
+        // Anek (Ek Type): one design for Latin and Devanagari, so Hindi and English headings match
+        display: ['"Anek Latin Variable"', '"Anek Devanagari Variable"', 'system-ui', 'sans-serif'],
+        // Mukta (Ek Type): calm, very readable Latin + Devanagari text face
+        body: ['Mukta', '"Anek Devanagari Variable"', 'system-ui', 'sans-serif']
       },
       fontSize: {
         // Modular scale (~1.25) on a large, easy-to-read base
@@ -44,7 +48,7 @@ export default {
         slip: '0 1px 0 #D3DBCC, 0 12px 28px -12px rgba(27, 37, 89, 0.28)',
         lift: '0 24px 48px -20px rgba(27, 37, 89, 0.45)'
       },
-      maxWidth: { page: '76rem', measure: '34rem' },
+      maxWidth: { page: '74rem', measure: '36rem' },
       keyframes: {
         caret: { '0%, 49%': { opacity: '1' }, '50%, 100%': { opacity: '0' } }
       },

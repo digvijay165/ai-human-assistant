@@ -13,9 +13,9 @@ const api = async (path, options = {}) => {
 
 const T = {
   en: {
-    tasks: 'To-do', docs: 'Documents', upload: 'Upload a file for Aarav to read', folder: 'Open the work folder', refresh: 'Refresh',
-    offline: 'Aarav is not running. Double-click start-assistant.bat and try again.',
-    addLabel: 'New task', addPh: 'Add a task, or just ask Aarav…', add: 'Add task',
+    tasks: 'To-do', docs: 'Documents', upload: 'Upload a file for the AI Assistant to read', folder: 'Open the work folder', refresh: 'Refresh',
+    offline: 'The AI Assistant is not running. Double-click start-assistant.bat and try again.',
+    addLabel: 'New task', addPh: 'Add a task, or just ask the AI Assistant…', add: 'Add task',
     noTasks: 'No tasks yet. Try saying “remind me to pay the electricity bill by Friday”.',
     due: 'Due', showDone: 'Show finished tasks', hideDone: 'Hide finished tasks',
     markDone: 'Mark as done', markOpen: 'Mark as not done', remove: 'Delete task', confirmRemove: (n) => `Delete “${n}”?`,
@@ -24,9 +24,9 @@ const T = {
     pri: { high: 'Urgent', normal: 'Normal', low: 'Later' }
   },
   hi: {
-    tasks: 'काम की सूची', docs: 'दस्तावेज़', upload: 'Aarav को पढ़ने के लिए फ़ाइल दें', folder: 'काम का फ़ोल्डर खोलें', refresh: 'ताज़ा करें',
-    offline: 'Aarav चालू नहीं है। start-assistant.bat पर डबल-क्लिक करके फिर कोशिश कीजिए।',
-    addLabel: 'नया काम', addPh: 'काम जोड़िए, या Aarav से कहिए…', add: 'काम जोड़ें',
+    tasks: 'काम की सूची', docs: 'दस्तावेज़', upload: 'AI सहायक को पढ़ने के लिए फ़ाइल दें', folder: 'काम का फ़ोल्डर खोलें', refresh: 'ताज़ा करें',
+    offline: 'AI सहायक चालू नहीं है। start-assistant.bat पर डबल-क्लिक करके फिर कोशिश कीजिए।',
+    addLabel: 'नया काम', addPh: 'काम जोड़िए, या AI सहायक से कहिए…', add: 'काम जोड़ें',
     noTasks: 'अभी कोई काम नहीं। कहिए “शुक्रवार तक बिजली का बिल भरना याद दिलाना”।',
     due: 'तारीख़', showDone: 'पूरे हुए काम दिखाएँ', hideDone: 'पूरे हुए काम छिपाएँ',
     markDone: 'पूरा हुआ', markOpen: 'अभी बाक़ी है', remove: 'काम हटाएँ', confirmRemove: (n) => `“${n}” हटा दें?`,
